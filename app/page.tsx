@@ -4,13 +4,30 @@ import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { Check, CheckCircle2, Cloud, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import {
+  Check,
+  CheckCircle2,
+  Cloud,
+  MessageCircle,
+  Eye,
+  EyeOff,
+  X,
+  Key,
+  Loader2
+} from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Forgot Password Modal State
+  const [isForgotOpen, setIsForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +48,7 @@ export default function LoginPage() {
 
       if (!response.ok) {
         const errData = await response.json().catch(() => null);
-        throw new Error(errData?.message || "Invalid credentials provided.");
+        throw new Error(errData?.error || errData?.message || "Invalid credentials provided.");
       }
 
       const data = await response.json();
@@ -66,12 +83,41 @@ export default function LoginPage() {
     }
   };
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail) {
+      toast.error("Please enter your email address");
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/verify-email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      const data = await response.json().catch(() => null);
+      if (response.ok) {
+        toast.success("Email verified. Redirecting to reset password...");
+        setIsForgotOpen(false);
+        router.push(`/reset-password?email=${encodeURIComponent(forgotEmail)}`);
+        setForgotEmail("");
+      } else {
+        toast.error(data?.error || "Account not found.");
+      }
+    } catch (err: any) {
+      toast.error("Account not found.");
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen lg:h-screen w-full relative flex flex-col lg:flex-row bg-[#f3f7fb] lg:overflow-hidden font-sans">
 
       {/* Left Side: Information */}
       <div className="w-full lg:w-[55%] flex flex-col relative z-20 bg-gradient-to-br from-[#f2f8fc] to-[#e6eff6] p-8 lg:p-6 xl:p-8 justify-between border-b lg:border-b-0 lg:border-r border-slate-200 shadow-[inset_0_0_80px_rgba(0,0,0,0.02)] min-h-screen lg:h-full lg:overflow-hidden">
-        {/* Decorative Blob Background Elements bounded within left side */}
+        {/* Decorative Blob Background Elements */}
         <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-[#e1edf7] rounded-full mix-blend-multiply filter blur-3xl opacity-70 pointer-events-none"></div>
         <div className="absolute bottom-[20%] right-[-10%] w-[400px] h-[400px] bg-[#d7e8f4] rounded-full mix-blend-multiply filter blur-3xl opacity-70 pointer-events-none"></div>
 
@@ -105,11 +151,13 @@ export default function LoginPage() {
           </ul>
 
           <div className="mt-10 lg:mt-4 xl:mt-6">
-            <button className="px-8 lg:px-5 xl:px-6 py-3.5 lg:py-2.5 xl:py-3 bg-gradient-to-r from-[#5bc460] to-[#44a048] hover:to-[#388E3C] text-white font-bold text-base lg:text-xs xl:text-sm rounded-xl shadow-xl shadow-green-500/20 transition-all hover:-translate-y-1 hover:shadow-green-500/30">
+            <Link
+              href="/explore-features"
+              className="inline-block px-8 lg:px-5 xl:px-6 py-3.5 lg:py-2.5 xl:py-3 bg-gradient-to-r from-[#5bc460] to-[#44a048] hover:to-[#388E3C] text-white font-bold text-base lg:text-xs xl:text-sm rounded-xl shadow-xl shadow-green-500/20 transition-all hover:-translate-y-1 hover:shadow-green-500/30 cursor-pointer"
+            >
               Explore Features Now
-            </button>
+            </Link>
           </div>
-
         </div>
 
         {/* Bottom Features Row */}
@@ -154,15 +202,24 @@ export default function LoginPage() {
 
             <div className="space-y-2 relative">
               <label htmlFor="password" className="block text-sm font-semibold text-slate-700 ml-1">Password</label>
-              <input
-                type="password"
-                id="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-5 py-3.5 lg:px-3 lg:py-2 xl:px-4 xl:py-2.5 2xl:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4CAF50] focus:border-transparent transition-all placeholder:text-slate-400 text-base lg:text-xs xl:text-sm shadow-sm hover:border-slate-300"
-                placeholder="Enter your password"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  id="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-5 py-3.5 pr-12 lg:px-3 lg:py-2 lg:pr-10 xl:px-4 xl:py-2.5 xl:pr-12 2xl:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4CAF50] focus:border-transparent transition-all placeholder:text-slate-400 text-base lg:text-xs xl:text-sm shadow-sm hover:border-slate-300"
+                  placeholder="Enter your password"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors focus:outline-none cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5 lg:h-4 lg:w-4" /> : <Eye className="h-5 w-5 lg:h-4 lg:w-4" />}
+                </button>
+              </div>
             </div>
 
             <div className="flex justify-between items-center pt-2">
@@ -170,15 +227,19 @@ export default function LoginPage() {
                 <input type="checkbox" className="w-4 h-4 rounded text-[#4CAF50] bg-slate-100 border-slate-300 focus:ring-[#4CAF50] focus:ring-opacity-25" />
                 <span className="ml-2 text-sm text-slate-600 font-medium">Remember me</span>
               </label>
-              <a href="#" className="text-sm font-bold text-[#3b71ca] hover:text-[#2a5298] transition-colors">
+              <button
+                type="button"
+                onClick={() => setIsForgotOpen(true)}
+                className="text-sm font-bold text-[#3b71ca] hover:text-[#2a5298] transition-colors bg-transparent border-none cursor-pointer"
+              >
                 Forgot Password?
-              </a>
+              </button>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 lg:py-2.5 xl:py-3 2xl:py-3.5 mt-2 lg:mt-1 xl:mt-2 bg-gradient-to-r from-[#50b155] to-[#4caf50] hover:to-[#43a047] text-white font-bold text-lg lg:text-xs xl:text-sm 2xl:text-base rounded-xl shadow-lg shadow-green-500/25 transition-all hover:shadow-xl hover:shadow-green-500/35 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center"
+              className="w-full py-4 lg:py-2.5 xl:py-3 2xl:py-3.5 mt-2 lg:mt-1 xl:mt-2 bg-gradient-to-r from-[#50b155] to-[#4caf50] hover:to-[#43a047] text-white font-bold text-lg lg:text-xs xl:text-sm 2xl:text-base rounded-xl shadow-lg shadow-green-500/25 transition-all hover:shadow-xl hover:shadow-green-500/35 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex justify-center items-center cursor-pointer"
             >
               {loading ? (
                 <span className="flex items-center gap-2">
@@ -192,40 +253,80 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-10 mb-8 lg:mt-3 lg:mb-2 xl:mt-6 xl:mb-4 2xl:mt-8 2xl:mb-6 relative flex items-center">
-            <div className="flex-grow border-t border-slate-200"></div>
-            <span className="flex-shrink-0 mx-5 lg:mx-3 xl:mx-4 text-sm lg:text-[9px] xl:text-[10px] 2xl:text-xs font-semibold uppercase tracking-widest">Or login with</span>
-            <div className="flex-grow border-t border-slate-200"></div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <button type="button" className="w-full flex items-center justify-center px-4 py-3.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all shadow-sm hover:shadow-md">
-              <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-              </svg>
-              Google
-            </button>
-
-            <button type="button" className="w-full flex items-center justify-center px-4 py-3.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 transition-all shadow-sm hover:shadow-md">
-              <svg className="w-5 h-5 mr-3" viewBox="0 0 23 23">
-                <path fill="#f35325" d="M1 1h10v10H1z" />
-                <path fill="#81bc06" d="M12 1h10v10H12z" />
-                <path fill="#05a6f0" d="M1 12h10v10H1z" />
-                <path fill="#ffba08" d="M12 12h10v10H12z" />
-              </svg>
-              Microsoft
-            </button>
-          </div>
-
           <div className="mt-10 lg:mt-4 xl:mt-8 text-center text-sm lg:text-[10px] xl:text-xs text-slate-600 font-medium">
-            Don&apos;t have an account? <a href="#" className="font-bold text-[#3b71ca] hover:underline hover:text-[#2a5298] transition-colors">Sign up securely</a>
+            Don&apos;t have an account?{" "}
+            <Link href="/signup" className="font-bold text-[#3b71ca] hover:underline hover:text-[#2a5298] transition-colors">
+              Sign up securely
+            </Link>
           </div>
 
         </div>
       </div>
+
+      {/* -------------------- FORGOT PASSWORD MODAL -------------------- */}
+
+      {isForgotOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm cursor-pointer"
+            onClick={() => setIsForgotOpen(false)}
+          ></div>
+
+          {/* Modal Container */}
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 lg:p-8 transform transition-all border border-slate-100 flex flex-col relative z-50 animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setIsForgotOpen(false)}
+              className="absolute right-4 top-4 p-2 text-slate-400 hover:text-slate-600 rounded-lg transition-colors cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="mb-6">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 mb-4 border border-blue-100">
+                <Key className="h-6 w-6" />
+              </div>
+              <h3 className="text-xl font-bold text-slate-800">Forgot Password?</h3>
+              <p className="text-slate-500 text-xs mt-1 leading-relaxed">
+                Enter your email address and we will generate a secure reset link to change your password.
+              </p>
+            </div>
+
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="forgot-email" className="text-xs font-semibold text-slate-700">Email Address</label>
+                <input
+                  type="email"
+                  id="forgot-email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all placeholder:text-slate-400 text-xs shadow-sm hover:border-slate-300"
+                  placeholder="Ex. sa@ms.com"
+                  required
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsForgotOpen(false)}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={forgotLoading}
+                  className="flex-1 py-2.5 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white font-bold text-xs rounded-xl shadow-md transition-all disabled:opacity-50 cursor-pointer flex justify-center items-center"
+                >
+                  {forgotLoading ? "Generating..." : "Reset Password"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

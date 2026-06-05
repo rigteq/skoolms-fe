@@ -96,12 +96,53 @@ export default function StudentsPage() {
       student.phone?.includes(pageSearch),
   );
 
+  useEffect(() => {
+    const fetchDropdowns = async () => {
+      try {
+        const token = localStorage.getItem("token");
+        const [schoolRes, classRes] = await Promise.all([
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/classes`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+
+        const schoolData = await schoolRes.json();
+        const classData = await classRes.json();
+
+        if (schoolData.success) setSchools(schoolData.data);
+        if (classData.success) setClasses(classData.data);
+      } catch (err) {
+        console.error("Dropdown fetch failed:", err);
+      }
+    };
+
+    fetchDropdowns();
+  }, []);
+
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
+    if (!form.school_id) newErrors.school_id = "School selection is required";
     if (!form.full_name.trim()) newErrors.full_name = "Full Name is required";
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+    
+    if (!form.email.trim()) {
+      newErrors.email = "Email is required";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       newErrors.email = "Please enter a valid email address";
     }
+
+    if (!form.phone.trim()) {
+      newErrors.phone = "Phone number is required";
+    } else if (!/^\+?[\d\s-]{10,15}$/.test(form.phone)) {
+      newErrors.phone = "Please enter a valid phone number";
+    }
+
+    if (form.parent_phone && !/^\+?[\d\s-]{10,15}$/.test(form.parent_phone)) {
+      newErrors.parent_phone = "Please enter a valid parent phone number";
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -111,35 +152,76 @@ export default function StudentsPage() {
     if (!validateForm()) return;
 
     setIsSubmitting(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
 
-    const payload = {
-      id: crypto.randomUUID(),
-      ...form,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      is_deleted: false,
-    };
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            school_id: form.school_id,
+            class_id: form.class_id || null,
+            full_name: form.full_name.trim(),
+            email: form.email.trim(),
+            dob: form.dob || null,
+            phone: form.phone.trim(),
+            current_address: form.current_address.trim() || null,
+            permanent_address: form.permanent_address.trim() || null,
+            parent_name: form.parent_name.trim() || null,
+            parent_phone: form.parent_phone.trim() || null,
+          }),
+        }
+      );
 
-    console.log("Registered Student Payload:", payload);
+      const data = await res.json();
 
-    setIsSubmitting(false);
-    setIsModalOpen(false);
-    setShowToast(true);
-    setForm({
-      school_id: "",
-      class_id: "",
-      full_name: "",
-      email: "",
-      dob: "",
-      phone: "",
-      current_address: "",
-      permanent_address: "",
-      parent_name: "",
-      parent_phone: "",
-    });
-    setTimeout(() => setShowToast(false), 3000);
+      if (!res.ok || !data.success) {
+        setErrors({ submit: data.message || "Failed to create student" });
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Refresh student list
+      const studentsRes = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+      const studentsData = await studentsRes.json();
+      if (studentsData.success) {
+        setStudents(studentsData.data);
+      }
+
+      setIsModalOpen(false);
+      setShowToast(true);
+      setForm({
+        school_id: "",
+        class_id: "",
+        full_name: "",
+        email: "",
+        dob: "",
+        phone: "",
+        current_address: "",
+        permanent_address: "",
+        parent_name: "",
+        parent_phone: "",
+      });
+      setErrors({});
+      setTimeout(() => setShowToast(false), 3000);
+    } catch (err) {
+      console.error(err);
+      setErrors({ submit: "Something went wrong while creating student" });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   useEffect(() => {
@@ -357,6 +439,12 @@ export default function StudentsPage() {
               onSubmit={handleCreateStudent}
               className="flex-1 overflow-y-auto p-8 custom-scrollbar"
             >
+              {errors.submit && (
+                <div className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl animate-in fade-in duration-300">
+                  {errors.submit}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* Left Column: Academic & Personal */}
                 <div className="space-y-6">
@@ -368,15 +456,19 @@ export default function StudentsPage() {
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-1.5">
                         <label className="text-[11px] font-black text-slate-700 ml-1 uppercase">
-                          School
+                          School <span className="text-rose-500">*</span>
                         </label>
                         <div className="relative">
                           <select
                             value={form.school_id}
                             onChange={(e) =>
-                              setForm({ ...form, school_id: e.target.value })
+                              setForm({ ...form, school_id: e.target.value, class_id: "" })
                             }
-                            className="w-full pl-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 appearance-none focus:ring-4 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50] outline-none transition-all"
+                            className={`w-full pl-4 pr-10 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-700 appearance-none focus:ring-4 outline-none transition-all ${
+                              errors.school_id
+                                ? "border-rose-300 focus:ring-rose-50"
+                                : "border-slate-200 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50]"
+                            }`}
                           >
                             <option value="">Select School</option>
                             {schools.map((s) => (
@@ -387,6 +479,11 @@ export default function StudentsPage() {
                           </select>
                           <ChevronDown className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
+                        {errors.school_id && (
+                          <p className="text-[9px] text-rose-500 font-black uppercase tracking-wider ml-1">
+                            {errors.school_id}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-1.5">
                         <label className="text-[11px] font-black text-slate-700 ml-1 uppercase">
@@ -399,13 +496,18 @@ export default function StudentsPage() {
                               setForm({ ...form, class_id: e.target.value })
                             }
                             className="w-full pl-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 appearance-none focus:ring-4 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50] outline-none transition-all"
+                            disabled={!form.school_id}
                           >
-                            <option value="">Select Class</option>
-                            {classes.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.class_name}
-                              </option>
-                            ))}
+                            <option value="">
+                              {!form.school_id ? "Choose School First" : "Select Class"}
+                            </option>
+                            {classes
+                              .filter((c) => c.school_id === form.school_id)
+                              .map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.class_name}
+                                </option>
+                              ))}
                           </select>
                           <ChevronDown className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
@@ -458,7 +560,7 @@ export default function StudentsPage() {
                       </div>
                       <div className="space-y-1.5">
                         <label className="text-[11px] font-black text-slate-700 ml-1 uppercase">
-                          Personal Phone
+                          Personal Phone <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="tel"
@@ -467,13 +569,22 @@ export default function StudentsPage() {
                           onChange={(e) =>
                             setForm({ ...form, phone: e.target.value })
                           }
-                          className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:ring-4 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50] outline-none transition-all"
+                          className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-700 focus:ring-4 outline-none transition-all ${
+                            errors.phone
+                              ? "border-rose-300 focus:ring-rose-50"
+                              : "border-slate-200 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50]"
+                          }`}
                         />
+                        {errors.phone && (
+                          <p className="text-[9px] text-rose-500 font-black uppercase tracking-wider ml-1">
+                            {errors.phone}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-black text-slate-700 ml-1 uppercase">
-                        Email Address
+                        Email Address <span className="text-rose-500">*</span>
                       </label>
                       <input
                         type="email"
@@ -566,8 +677,17 @@ export default function StudentsPage() {
                         onChange={(e) =>
                           setForm({ ...form, parent_phone: e.target.value })
                         }
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:ring-4 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50] outline-none transition-all"
+                        className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-xs font-bold text-slate-700 focus:ring-4 outline-none transition-all ${
+                          errors.parent_phone
+                            ? "border-rose-300 focus:ring-rose-50"
+                            : "border-slate-200 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50]"
+                        }`}
                       />
+                      {errors.parent_phone && (
+                        <p className="text-[9px] text-rose-500 font-black uppercase tracking-wider ml-1">
+                          {errors.parent_phone}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>

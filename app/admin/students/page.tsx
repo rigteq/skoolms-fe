@@ -56,8 +56,24 @@ export default function StudentsPage() {
     email: "",
     parent_name: "",
     parent_phone: "",
-    class_name: "",
+    class_id: "",
   });
+
+  // Add Student Form States
+  const [form, setForm] = useState({
+    class_id: "",
+    full_name: "",
+    email: "",
+    dob: "",
+    phone: "",
+    current_address: "",
+    permanent_address: "",
+    parent_name: "",
+    parent_phone: "",
+  });
+
+  const [addErrors, setAddErrors] = useState<Record<string, string>>({});
+  const [sameAsCurrent, setSameAsCurrent] = useState(false);
 
   const fetchClasses = async () => {
     try {
@@ -130,7 +146,7 @@ export default function StudentsPage() {
           email: student.email || "",
           parent_name: student.parent_name || "",
           parent_phone: student.parent_phone || "",
-          class_name: student.class_name || "",
+          class_id: student.class_id || "",
         });
         setIsEditModalOpen(true);
       }
@@ -168,6 +184,107 @@ export default function StudentsPage() {
       }
     } catch (error) {
       console.error("Update error:", error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const validateAddForm = () => {
+    const newErrors: Record<string, string> = {};
+    if (!form.full_name.trim()) newErrors.full_name = "Full Name is required";
+    if (!form.class_id) newErrors.class_id = "Class selection is required";
+    
+    if (!form.email.trim()) {
+      newErrors.email = "Email is required";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      newErrors.email = "Please enter a valid email address";
+    }
+
+    if (!form.phone.trim()) {
+      newErrors.phone = "Phone number is required";
+    } else if (!/^\+?[\d\s-]{10,15}$/.test(form.phone)) {
+      newErrors.phone = "Please enter a valid phone number";
+    }
+
+    if (form.parent_name && !form.parent_name.trim()) {
+      newErrors.parent_name = "Parent name is required";
+    }
+
+    if (!form.parent_phone || !form.parent_phone.trim()) {
+      newErrors.parent_phone = "Parent phone is required";
+    } else if (!/^\+?[\d\s-]{10,15}$/.test(form.parent_phone)) {
+      newErrors.parent_phone = "Please enter a valid parent phone number";
+    }
+
+    if (!form.current_address || !form.current_address.trim()) {
+      newErrors.current_address = "Current address is required";
+    }
+
+    setAddErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleCreateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateAddForm()) return;
+
+    setIsProcessing(true);
+    try {
+      const token = localStorage.getItem("token");
+      const payload = {
+        class_id: form.class_id || null,
+        full_name: form.full_name.trim(),
+        email: form.email.trim(),
+        dob: form.dob || null,
+        phone: form.phone.trim(),
+        current_address: form.current_address.trim() || null,
+        permanent_address: form.permanent_address.trim() || null,
+        parent_name: form.parent_name.trim() || null,
+        parent_phone: form.parent_phone.trim() || null,
+      };
+
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        setAddErrors({ submit: data.message || "Failed to register student" });
+        return;
+      }
+
+      setSuccessMessage("Student Registered Successfully");
+      setShowSuccess(true);
+      setTimeout(() => setShowSuccess(false), 3000);
+      setIsModalOpen(false);
+
+      // Reset form
+      setForm({
+        class_id: "",
+        full_name: "",
+        email: "",
+        dob: "",
+        phone: "",
+        current_address: "",
+        permanent_address: "",
+        parent_name: "",
+        parent_phone: "",
+      });
+      setAddErrors({});
+      setSameAsCurrent(false);
+      fetchStudents();
+    } catch (err) {
+      console.error(err);
+      setAddErrors({ submit: "Something went wrong while registering student" });
     } finally {
       setIsProcessing(false);
     }
@@ -483,11 +600,14 @@ export default function StudentsPage() {
 
             <form
               className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setIsModalOpen(false);
-              }}
+              onSubmit={handleCreateStudent}
             >
+              {addErrors.submit && (
+                <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl animate-in fade-in duration-300">
+                  {addErrors.submit}
+                </div>
+              )}
+
               {/* Basic Information */}
               <section>
                 <div className="flex items-center gap-2 mb-6">
@@ -505,18 +625,37 @@ export default function StudentsPage() {
                       required
                       type="text"
                       placeholder="e.g. Michael Scott"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
+                      value={form.full_name}
+                      onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                      className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm focus:bg-white focus:ring-4 outline-none transition-all placeholder:text-slate-400 font-medium ${
+                        addErrors.full_name
+                          ? "border-rose-300 focus:ring-rose-50"
+                          : "border-slate-200 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca]"
+                      }`}
                     />
+                    {addErrors.full_name && (
+                      <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.full_name}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                      Email (Optional)
+                      Email <span className="text-red-500">*</span>
                     </label>
                     <input
+                      required
                       type="email"
                       placeholder="e.g. michael@student.edu"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm focus:bg-white focus:ring-4 outline-none transition-all placeholder:text-slate-400 font-medium ${
+                        addErrors.email
+                          ? "border-rose-300 focus:ring-rose-50"
+                          : "border-slate-200 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca]"
+                      }`}
                     />
+                    {addErrors.email && (
+                      <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.email}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
@@ -526,8 +665,17 @@ export default function StudentsPage() {
                       required
                       type="tel"
                       placeholder="e.g. +1 234-567-890"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm focus:bg-white focus:ring-4 outline-none transition-all placeholder:text-slate-400 font-medium ${
+                        addErrors.phone
+                          ? "border-rose-300 focus:ring-rose-50"
+                          : "border-slate-200 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca]"
+                      }`}
                     />
+                    {addErrors.phone && (
+                      <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.phone}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
@@ -535,6 +683,8 @@ export default function StudentsPage() {
                     </label>
                     <input
                       type="date"
+                      value={form.dob}
+                      onChange={(e) => setForm({ ...form, dob: e.target.value })}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 font-bold cursor-pointer"
                     />
                   </div>
@@ -556,13 +706,24 @@ export default function StudentsPage() {
                     </label>
                     <select
                       required
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 cursor-pointer"
+                      value={form.class_id}
+                      onChange={(e) => setForm({ ...form, class_id: e.target.value })}
+                      className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm font-bold focus:bg-white focus:ring-4 outline-none transition-all text-slate-700 cursor-pointer ${
+                        addErrors.class_id
+                          ? "border-rose-300 focus:ring-rose-50"
+                          : "border-slate-200 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca]"
+                      }`}
                     >
                       <option value="">Select Class</option>
-                      <option value="10">Class 10</option>
-                      <option value="11">Class 11</option>
-                      <option value="12">Class 12</option>
+                      {classes.map((cls) => (
+                        <option key={cls.id} value={cls.id}>
+                          {cls.class_name}
+                        </option>
+                      ))}
                     </select>
+                    {addErrors.class_id && (
+                      <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.class_id}</p>
+                    )}
                   </div>
                 </section>
                 <section>
@@ -581,8 +742,17 @@ export default function StudentsPage() {
                         required
                         type="text"
                         placeholder="e.g. Robert Scott"
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
+                        value={form.parent_name}
+                        onChange={(e) => setForm({ ...form, parent_name: e.target.value })}
+                        className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm focus:bg-white focus:ring-4 outline-none transition-all placeholder:text-slate-400 font-medium ${
+                          addErrors.parent_name
+                            ? "border-rose-300 focus:ring-rose-50"
+                            : "border-slate-200 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca]"
+                        }`}
                       />
+                      {addErrors.parent_name && (
+                        <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.parent_name}</p>
+                      )}
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
@@ -592,8 +762,17 @@ export default function StudentsPage() {
                         required
                         type="tel"
                         placeholder="e.g. +1 987-654-321"
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
+                        value={form.parent_phone}
+                        onChange={(e) => setForm({ ...form, parent_phone: e.target.value })}
+                        className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm focus:bg-white focus:ring-4 outline-none transition-all placeholder:text-slate-400 font-medium ${
+                          addErrors.parent_phone
+                            ? "border-rose-300 focus:ring-rose-50"
+                            : "border-slate-200 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca]"
+                        }`}
                       />
+                      {addErrors.parent_phone && (
+                        <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.parent_phone}</p>
+                      )}
                     </div>
                   </div>
                 </section>
@@ -611,6 +790,14 @@ export default function StudentsPage() {
                   <label className="flex items-center gap-2 cursor-pointer group">
                     <input
                       type="checkbox"
+                      checked={sameAsCurrent}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSameAsCurrent(checked);
+                        if (checked) {
+                          setForm((prev) => ({ ...prev, permanent_address: prev.current_address }));
+                        }
+                      }}
                       className="w-4 h-4 rounded border-slate-300 text-[#3b71ca] focus:ring-[#3b71ca]/20 cursor-pointer"
                     />
                     <span className="text-[10px] font-extrabold text-slate-500 group-hover:text-slate-700 transition-colors uppercase tracking-tight">
@@ -627,8 +814,24 @@ export default function StudentsPage() {
                       required
                       rows={3}
                       placeholder="Full street address..."
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400"
+                      value={form.current_address}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm((prev) => ({
+                          ...prev,
+                          current_address: val,
+                          permanent_address: sameAsCurrent ? val : prev.permanent_address,
+                        }));
+                      }}
+                      className={`w-full px-4 py-3 bg-slate-50 border rounded-xl text-sm focus:bg-white focus:ring-4 outline-none transition-all resize-none font-medium placeholder:text-slate-400 ${
+                        addErrors.current_address
+                          ? "border-rose-300 focus:ring-rose-50"
+                          : "border-slate-200 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca]"
+                      }`}
                     ></textarea>
+                    {addErrors.current_address && (
+                      <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.current_address}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
@@ -637,7 +840,10 @@ export default function StudentsPage() {
                     <textarea
                       rows={3}
                       placeholder="Full street address..."
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400"
+                      value={form.permanent_address}
+                      onChange={(e) => setForm({ ...form, permanent_address: e.target.value })}
+                      disabled={sameAsCurrent}
+                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400 disabled:opacity-60"
                     ></textarea>
                   </div>
                 </div>
@@ -747,21 +953,23 @@ export default function StudentsPage() {
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                   />
                 </div>
-                <div className="space-y-2">
+                 <div className="space-y-2">
                   <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
                     Assigned Class <span className="text-red-500">*</span>
                   </label>
                   <select
-                    name="class_name"
-                    value={editFormData.class_name}
+                    name="class_id"
+                    value={editFormData.class_id}
                     onChange={handleEditChange}
                     required
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 cursor-pointer"
                   >
                     <option value="">Select Class</option>
-                    <option value="10">Class 10</option>
-                    <option value="11">Class 11</option>
-                    <option value="12">Class 12</option>
+                    {classes.map((cls) => (
+                      <option key={cls.id} value={cls.id}>
+                        {cls.class_name}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

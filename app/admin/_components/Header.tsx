@@ -1,14 +1,27 @@
 "use client";
 
-import { Search, Bell } from "lucide-react";
-import { useState } from "react";
+import { Search, Bell, X } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 export default function Header() {
   const router = useRouter();
   const [showProfile, setShowProfile] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
+        setShowProfile(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const handleLogout = () => {
+    localStorage.removeItem("token");
     router.push("/");
   };
 
@@ -26,7 +39,10 @@ export default function Header() {
       <div className="flex items-center space-x-6">
         {/* Notification */}
         <button
-          onClick={() => alert("No new notifications")}
+          onClick={() => {
+            setShowToast(true);
+            setTimeout(() => setShowToast(false), 3000);
+          }}
           className="relative p-2 text-slate-400 hover:text-slate-600 transition-colors bg-slate-50 rounded-full border border-slate-100"
         >
           <Bell className="w-5 h-5" />
@@ -34,7 +50,7 @@ export default function Header() {
         </button>
 
         {/* Profile */}
-        <div className="relative">
+        <div className="relative" ref={profileRef}>
           <div
             onClick={() => setShowProfile(!showProfile)}
             className="cursor-pointer px-4 py-1.5 rounded-full bg-gradient-to-tr from-[#4CAF50] to-[#2E7D32] text-white flex items-center justify-center font-bold text-xs shadow-md ring-2 ring-white hover:scale-105 transition-transform"
@@ -48,7 +64,10 @@ export default function Header() {
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Account</p>
               </div>
               <button
-                onClick={() => router.push("/profile")}
+                onClick={() => {
+                  setShowProfile(false);
+                  router.push("/admin/profile");
+                }}
                 className="block w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-[#3b71ca] transition-colors"
               >
                 My Profile
@@ -63,6 +82,25 @@ export default function Header() {
           )}
         </div>
       </div>
+
+      {/* Toast */}
+      {showToast && (
+        <div className="fixed bottom-8 right-8 z-[60] bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-right duration-500 border border-slate-800">
+          <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center flex-shrink-0">
+            <Bell className="w-5 h-5 text-amber-500" />
+          </div>
+          <div>
+            <p className="font-bold text-sm leading-tight text-white">Notifications</p>
+            <p className="text-slate-400 text-xs mt-0.5">No new notifications</p>
+          </div>
+          <button
+            onClick={() => setShowToast(false)}
+            className="text-slate-500 hover:text-white transition-colors ml-2"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </header>
   );
 }

@@ -21,6 +21,7 @@ type ClassType = {
   academic_year: string;
   class_teacher_name: string | null;
   students?: number;
+  total_students?: number;
 };
 
 export default function ClassesPage() {

@@ -10,6 +10,8 @@ export default function SchoolsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletingSchool, setDeletingSchool] = useState<any | null>(null);
   const [schools, setSchools] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -228,13 +230,19 @@ export default function SchoolsPage() {
     setIsModalOpen(true);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this school?")) return;
+  const handleDeleteClick = (school: any) => {
+    setDeletingSchool(school);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deletingSchool) return;
 
     try {
+      setIsSubmitting(true);
       const token = localStorage.getItem("token");
 
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools/${id}`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools/${deletingSchool.id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -251,14 +259,18 @@ export default function SchoolsPage() {
       if (!res.ok) throw new Error(data.message);
 
       // Remove from UI instantly
-      setSchools((prev) => prev.filter((s) => s.id !== id));
+      setSchools((prev) => prev.filter((s) => s.id !== deletingSchool.id));
 
+      setIsDeleteModalOpen(false);
+      setDeletingSchool(null);
       setToastMessage("School has been deleted successfully.");
       setShowToast(true);
       setTimeout(() => setShowToast(false), 3000);
 
     } catch (error) {
       console.error("Delete error:", error);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -393,7 +405,7 @@ export default function SchoolsPage() {
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDelete(school.id)}
+                          onClick={() => handleDeleteClick(school)}
                           className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -589,6 +601,53 @@ export default function SchoolsPage() {
           </div>
         )
       }
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 animate-in fade-in duration-300">
+          {/* Overlay */}
+          <div
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
+            onClick={() => setIsDeleteModalOpen(false)}
+          />
+
+          <div className="relative bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 text-center border border-slate-100 overflow-hidden animate-in zoom-in duration-300">
+            <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+              <Trash2 className="w-8 h-8" />
+            </div>
+            <h2 className="text-xl font-bold text-slate-800 mb-2">
+              Delete School?
+            </h2>
+            <p className="text-slate-500 text-sm mb-8 font-medium">
+              Are you sure you want to delete{" "}
+              <span className="font-bold text-slate-700">
+                {deletingSchool?.school_name}
+              </span>
+              ? This action will cascade delete all users, classes, and students.
+            </p>
+
+            <div className="flex gap-4">
+              <button
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="flex-1 px-5 py-3 border border-slate-200 text-slate-500 font-bold text-sm hover:bg-slate-50 rounded-xl transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                disabled={isSubmitting}
+                className="flex-1 px-5 py-3 bg-rose-600 text-white font-bold text-sm rounded-xl hover:bg-rose-700 transition-all shadow-lg hover:shadow-rose-600/30 disabled:opacity-50 flex items-center justify-center"
+              >
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  "Delete School"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div >
   );
 }
