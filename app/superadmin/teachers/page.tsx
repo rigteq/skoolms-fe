@@ -20,6 +20,10 @@ export default function TeachersPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
+  const [toastType, setToastType] = useState<"success" | "error">("success");
+  const [submitError, setSubmitError] = useState("");
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deletingTeacher, setDeletingTeacher] = useState<any | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState("");
@@ -149,11 +153,18 @@ export default function TeachersPage() {
     class_ids: "",
   });
 
+  const triggerToast = (message: string, type: "success" | "error" = "success") => {
+    setToastMessage(message);
+    setToastType(type);
+    setShowSuccessToast(true);
+    setTimeout(() => setShowSuccessToast(false), 3000);
+  };
+
   const fetchClasses = async () => {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch("http://localhost:5000/api/classes", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/classes`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -178,7 +189,7 @@ export default function TeachersPage() {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch("http://localhost:5000/api/schools", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -249,13 +260,13 @@ export default function TeachersPage() {
     if (!validateTeacher()) return;
 
     setIsSubmitting(true);
+    setSubmitError("");
 
     try {
       const token = localStorage.getItem("token");
 
       if (!token) {
-        setToastMessage("Session expired. Please login again.");
-        setShowSuccessToast(true);
+        setSubmitError("Session expired. Please login again.");
         setIsSubmitting(false);
         return;
       }
@@ -286,8 +297,8 @@ export default function TeachersPage() {
       };
 
       const url = isEditMode
-        ? `http://localhost:5000/api/teachers/${editingId}`
-        : "http://localhost:5000/api/teachers";
+        ? `${process.env.NEXT_PUBLIC_API_URL}/api/teachers/${editingId}`
+        : `${process.env.NEXT_PUBLIC_API_URL}/api/teachers`;
 
       const method = isEditMode ? "PATCH" : "POST";
 
@@ -303,24 +314,12 @@ export default function TeachersPage() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        setToastMessage(data.message || "Failed to save teacher");
-        setShowSuccessToast(true);
-        setTimeout(() => setShowSuccessToast(false), 3000);
+        setSubmitError(data.message || "Failed to save teacher");
         setIsSubmitting(false);
         return;
       }
 
       await fetchTeachers(classes, schools);
-
-      setToastMessage(
-        isEditMode
-          ? "Teacher updated successfully."
-          : "Teacher added successfully.",
-      );
-
-      setShowSuccessToast(true);
-
-      setTimeout(() => setShowSuccessToast(false), 3000);
 
       setIsModalOpen(false);
       setIsEditMode(false);
@@ -343,10 +342,17 @@ export default function TeachersPage() {
         subject_specialization: "",
         class_ids: "",
       });
+
+      triggerToast(
+        isEditMode
+          ? "Teacher updated successfully."
+          : "Teacher added successfully.",
+        "success"
+      );
+
     } catch (err: any) {
       console.error(err);
-      setToastMessage(err.message || "Failed to save teacher");
-      setShowSuccessToast(true);
+      setSubmitError(err.message || "Failed to save teacher");
     } finally {
       setIsSubmitting(false);
     }
@@ -355,6 +361,7 @@ export default function TeachersPage() {
   const handleEditClick = (teacher: any) => {
     setIsEditMode(true);
     setEditingId(teacher.id);
+    setSubmitError("");
 
     setForm({
       full_name: teacher.full_name || "",
@@ -375,12 +382,18 @@ export default function TeachersPage() {
     setIsModalOpen(true);
   };
 
-  const handleDeleteTeacher = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this teacher?")) return;
+  const handleDeleteClick = (teacher: any) => {
+    setDeletingTeacher(teacher);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deletingTeacher) return;
+    setIsSubmitting(true);
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch(`http://localhost:5000/api/teachers/${id}`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/teachers/${deletingTeacher.id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -390,17 +403,19 @@ export default function TeachersPage() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        alert(data.message || "Failed to delete teacher");
+        triggerToast(data.message || "Failed to delete teacher", "error");
         return;
       }
 
-      setTeachers((prev) => prev.filter((t) => t.id !== id));
-      setToastMessage("Teacher has been deleted successfully.");
-      setShowSuccessToast(true);
-      setTimeout(() => setShowSuccessToast(false), 3000);
+      setTeachers((prev) => prev.filter((t) => t.id !== deletingTeacher.id));
+      setIsDeleteModalOpen(false);
+      setDeletingTeacher(null);
+      triggerToast("Teacher has been deleted successfully.", "success");
     } catch (error) {
       console.error(error);
-      alert("Delete failed");
+      triggerToast("Delete failed", "error");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -552,7 +567,7 @@ export default function TeachersPage() {
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDeleteTeacher(teacher.id)}
+                          onClick={() => handleDeleteClick(teacher)}
                           className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -642,6 +657,12 @@ export default function TeachersPage() {
               onSubmit={handleAddTeacher}
               className="flex-1 overflow-y-auto p-8 custom-scrollbar"
             >
+              {submitError && (
+                <div className="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl animate-in fade-in duration-300">
+                  {submitError}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 {/* Full Name */}
                 <div className="space-y-1.5 md:col-span-2">
@@ -811,7 +832,7 @@ export default function TeachersPage() {
                   }}
                   className="flex-1 px-6 py-4 border border-slate-200 text-slate-500 font-extrabold text-[12px] uppercase tracking-widest rounded-2xl hover:bg-slate-50"
                 >
-                  Cancel Teacher
+                  Cancel
                 </button>
 
                 <button
@@ -836,16 +857,77 @@ export default function TeachersPage() {
         </div>
       )}
 
-      {/* Success Toast */}
+      {/* Success/Error Toast */}
       {showSuccessToast && (
-        <div className="fixed bottom-8 right-8 z-[60] animate-in slide-in-from-right-10 duration-500">
-          <div className="bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center border-l-4 border-emerald-500">
-            <div className="bg-emerald-500/20 p-2 rounded-lg mr-4">
-              <CheckCircle className="w-6 h-6 text-emerald-500" />
+        <div className="fixed bottom-8 right-8 z-[60] bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-right duration-500 border border-slate-800">
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+            toastType === "success" ? "bg-emerald-500" : "bg-rose-500"
+          }`}>
+            {toastType === "success" ? (
+              <CheckCircle className="w-5 h-5 text-white" />
+            ) : (
+              <X className="w-5 h-5 text-white" />
+            )}
+          </div>
+          <div className="pr-4 border-r border-slate-700">
+            <p className="font-bold text-sm leading-tight text-white">
+              {toastType === "success" ? "Success!" : "Error!"}
+            </p>
+            <p className="text-slate-400 text-xs mt-0.5">
+              {toastMessage}
+            </p>
+          </div>
+          <button
+            onClick={() => setShowSuccessToast(false)}
+            className="text-slate-500 hover:text-white transition-colors ml-2"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 animate-in fade-in duration-300">
+          {/* Overlay */}
+          <div
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
+            onClick={() => setIsDeleteModalOpen(false)}
+          />
+
+          <div className="relative bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 text-center border border-slate-100 overflow-hidden animate-in zoom-in duration-300">
+            <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+              <Trash2 className="w-8 h-8" />
             </div>
-            <div>
-              <p className="font-bold text-sm">Success!</p>
-              <p className="text-slate-400 text-xs mt-0.5">{toastMessage}</p>
+            <h2 className="text-xl font-bold text-slate-800 mb-2">
+              Delete Teacher?
+            </h2>
+            <p className="text-slate-500 text-sm mb-8 font-medium">
+              Are you sure you want to delete{" "}
+              <span className="font-bold text-slate-700">
+                {deletingTeacher?.full_name}
+              </span>
+              ? This action will set class teacher assignments to none.
+            </p>
+
+            <div className="flex gap-4">
+              <button
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="flex-1 px-5 py-3 border border-slate-200 text-slate-500 font-bold text-sm hover:bg-slate-50 rounded-xl transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                disabled={isSubmitting}
+                className="flex-1 px-5 py-3 bg-rose-600 text-white font-bold text-sm rounded-xl hover:bg-rose-700 transition-all shadow-lg hover:shadow-rose-600/30 disabled:opacity-50 flex items-center justify-center"
+              >
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  "Delete Teacher"
+                )}
+              </button>
             </div>
           </div>
         </div>
