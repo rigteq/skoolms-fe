@@ -33,35 +33,37 @@ export default function ClassesPage() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+
+  const fetchClasses = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem("token");
+
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/classes?archived=${showArchived}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await res.json();
+
+      if (data.success) {
+        setClasses(data.data || []);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchClasses = async () => {
-      try {
-        const token = localStorage.getItem("token");
-
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/classes`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-
-        const data = await res.json();
-
-        if (data.success) {
-          setClasses(data.data);
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchClasses();
-  }, []);
+  }, [showArchived]);
 
   const [form, setForm] = useState({
     school_id: "",
@@ -161,18 +163,7 @@ export default function ClassesPage() {
         return;
       }
 
-      // Refresh Class List
-      const classRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/classes`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const classData = await classRes.json();
-
-      if (classData.success) {
-        setClasses(classData.data);
-      }
+      await fetchClasses();
 
       setForm({
         school_id: "",
@@ -240,6 +231,37 @@ export default function ClassesPage() {
     } catch (err) {
       console.error(err);
       triggerToast("Something went wrong while deleting class", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUnarchive = async (id: string) => {
+    setIsSubmitting(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/classes/${id}/unarchive`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        triggerToast(data.message || "Failed to unarchive class", "error");
+        return;
+      }
+
+      triggerToast("Class unarchived successfully!", "success");
+      fetchClasses();
+    } catch (err) {
+      console.error(err);
+      triggerToast("Something went wrong while unarchiving class", "error");
     } finally {
       setIsSubmitting(false);
     }
@@ -324,12 +346,27 @@ export default function ClassesPage() {
           </div>
         </div>
 
+        {/* Active/Archived Tabs */}
+        <div className="px-6 py-2 border-b border-slate-100 flex gap-4 bg-slate-50/10">
+          <button
+            onClick={() => setShowArchived(false)}
+            className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${!showArchived ? "bg-[#4CAF50] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            Active Classes
+          </button>
+          <button
+            onClick={() => setShowArchived(true)}
+            className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${showArchived ? "bg-[#4CAF50] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            Archived Classes
+          </button>
+        </div>
+
         {/* Responsive Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-slate-600 border-collapse min-w-[1300px]">
             <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100 font-bold uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="px-6 py-4 text-left">ID</th>
                 <th className="px-6 py-4 text-left">Class Name</th>
                 <th className="px-6 py-4 text-left">School Name</th>
                 <th className="px-6 py-4 text-left">Class Teacher Name</th>
@@ -340,7 +377,7 @@ export default function ClassesPage() {
             <tbody className="divide-y divide-slate-50 border-b border-slate-50">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-8 py-32 text-center">
+                  <td colSpan={5} className="px-8 py-32 text-center">
                     <div className="flex flex-col items-center justify-center gap-4">
                       <div className="w-12 h-12 rounded-full border-4 border-slate-200 border-t-[#4CAF50] animate-spin"></div>
 
@@ -361,11 +398,6 @@ export default function ClassesPage() {
                     key={cls.id}
                     className="hover:bg-slate-50/40 transition-all group/row"
                   >
-                    {/* ID */}
-                    <td className="px-6 py-4">
-                      {cls.id.substring(0, 8) || "N/A"}
-                    </td>
-
                     {/* School Name*/}
                     <td className="px-6 py-4">{cls.class_name || "N/A"}</td>
 
@@ -383,18 +415,29 @@ export default function ClassesPage() {
                     {/* Actions */}
                     <td className="px-6 py-4 w-[120px]">
                       <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleEditClick(cls)}
-                          className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteClick(cls)}
-                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {showArchived ? (
+                          <button
+                            onClick={() => handleUnarchive(cls.id)}
+                            className="px-3 py-1.5 bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                          >
+                            Unarchive
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleEditClick(cls)}
+                              className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteClick(cls)}
+                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

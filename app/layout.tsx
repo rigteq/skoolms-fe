@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "react-hot-toast";
+import { PopupProvider } from "../context/PopupContext";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -29,8 +30,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#F3F7FA] text-slate-800">
-        <Toaster position="top-right" />
-        {children}
+        <PopupProvider>
+          <Toaster position="top-right" />
+          {children}
+        </PopupProvider>
       </body>
     </html>
   );

@@ -34,7 +34,11 @@ const menuItems = [
   { name: "Settings", href: "/superadmin/settings", icon: Settings },
 ];
 
-export default function Sidebar() {
+interface SidebarProps {
+  closeMobileSidebar?: () => void;
+}
+
+export default function Sidebar({ closeMobileSidebar }: SidebarProps) {
   const pathname = usePathname();
 
   const isActive = (href: string) => {
@@ -65,6 +69,7 @@ export default function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={closeMobileSidebar}
               className={`flex items-center w-full px-4 py-3 rounded-lg font-medium transition-all duration-200 ${
                 active
                   ? "bg-[#4CAF50]/10 text-[#4CAF50] shadow-sm ring-1 ring-[#4CAF50]/10"

@@ -16,6 +16,7 @@ type StudentType = {
   id: string;
   full_name: string;
   email: string;
+  phone?: string | null;
   parent_name: string;
   parent_phone: string | null;
   class_name: string;
@@ -28,6 +29,7 @@ type ClassType = {
 };
 export default function StudentsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
   //   States
   const [classes, setClasses] = useState<ClassType[]>([]);
@@ -116,9 +118,12 @@ export default function StudentsPage() {
   };
 
   useEffect(() => {
-    fetchStudents();
     fetchClasses();
   }, []);
+
+  useEffect(() => {
+    fetchStudents();
+  }, [showArchived]);
 
   const handleEditChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
@@ -148,7 +153,11 @@ export default function StudentsPage() {
           parent_phone: student.parent_phone || "",
           class_id: student.class_id || "",
         });
-        setIsEditModalOpen(true);
+        console.log("Before modal open");
+
+    setIsEditModalOpen(true);
+
+    console.log("After modal open");
       }
     } catch (error) {
       console.error("Error fetching student:", error);
@@ -176,7 +185,7 @@ export default function StudentsPage() {
 
       const data = await res.json();
       if (data.success) {
-        setSuccessMessage("Student Updated Successfully  ");
+        setSuccessMessage("Student Updated Successfully");
         setShowSuccess(true);
         setTimeout(() => setShowSuccess(false), 3000);
         setIsEditModalOpen(false);
@@ -184,6 +193,32 @@ export default function StudentsPage() {
       }
     } catch (error) {
       console.error("Update error:", error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleUnarchive = async (id: string) => {
+    setIsProcessing(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students/${id}/unarchive`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      const data = await res.json();
+      if (data.success) {
+        setSuccessMessage("Student Unarchived Successfully");
+        setShowSuccess(true);
+        setTimeout(() => setShowSuccess(false), 3000);
+        fetchStudents();
+      }
+    } catch (error) {
+      console.error("Unarchive error:", error);
     } finally {
       setIsProcessing(false);
     }
@@ -311,11 +346,11 @@ export default function StudentsPage() {
 
       const data = await res.json();
       if (data.success) {
-        setSuccessMessage("Student Deleted Successfully  ");
+        setSuccessMessage("Student Deleted Successfully");
         setShowSuccess(true);
         setTimeout(() => setShowSuccess(false), 3000);
         setIsDeleteModalOpen(false);
-        setStudents((prev) => prev.filter((s) => s.id !== selectedStudent.id));
+        fetchStudents();
       }
     } catch (error) {
       console.error("Delete error:", error);
@@ -442,6 +477,22 @@ export default function StudentsPage() {
         </div>
       </div>
 
+      {/* Active/Archived Tabs */}
+      <div className="px-6 py-2 border-b border-slate-100 flex gap-4 bg-slate-50/10 mb-4">
+        <button
+          onClick={() => setShowArchived(false)}
+          className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${!showArchived ? "bg-[#3b71ca] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+        >
+          Active Students
+        </button>
+        <button
+          onClick={() => setShowArchived(true)}
+          className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${showArchived ? "bg-[#3b71ca] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+        >
+          Archived Students
+        </button>
+      </div>
+
       {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden transition-all hover:shadow-md">
         <div className="overflow-x-auto">
@@ -484,7 +535,7 @@ export default function StudentsPage() {
                           {student.email}
                         </p>
                         <p className="text-[10px] text-slate-400 font-bold mt-0.5 tracking-tight uppercase">
-                          {student.parent_phone}
+                          {student.phone || "N/A"}
                         </p>
                       </div>
                     </div>
@@ -511,20 +562,31 @@ export default function StudentsPage() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button
-                        onClick={() => handleEditClick(student.id)}
-                        className="p-2 text-slate-400 hover:text-[#3b71ca] hover:bg-blue-50 rounded-lg transition-all"
-                        title="Edit"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteClick(student)}
-                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                        title="Delete"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {showArchived ? (
+                        <button
+                          onClick={() => handleUnarchive(student.id)}
+                          className="px-3 py-1.5 bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                        >
+                          Unarchive
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => handleEditClick(student.id)}
+                            className="p-2 text-slate-400 hover:text-[#3b71ca] hover:bg-blue-50 rounded-lg transition-all"
+                            title="Edit"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteClick(student)}
+                            className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
