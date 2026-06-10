@@ -128,10 +128,10 @@ export default function SuperadminDashboard() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col overflow-y-auto">
         {/* Content */}
-        <div className="flex-1 p-8">
-          <div className="flex justify-between items-end mb-8">
+        <div className="flex-1 p-4 md:p-6 lg:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6 md:mb-8">
             <div>
-              <h1 className="text-2xl font-bold text-slate-800 tracking tight">
+              <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
                 Welcome to SuperAdmin Dashboard
               </h1>
               <p className="text-slate-500 text-sm mt-1 font-medium italic">
@@ -140,7 +140,7 @@ export default function SuperadminDashboard() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6 mb-6 md:mb-8">
             {[
               { label: "Total Schools", value: stats.totalSchools },
               { label: "Total Teachers", value: stats.totalTeachers },
@@ -149,14 +149,13 @@ export default function SuperadminDashboard() {
             ].map((stat, i) => (
               <div
                 key={i}
-                className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col hover:shadow-md transition-shadow"
+                className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col hover:shadow-md transition-shadow"
               >
-                <span className="text-slate-500 text-sm font-medium">
+                <span className="text-slate-500 text-xs md:text-sm font-medium">
                   {stat.label}
                 </span>
-
                 <div className="flex items-center mt-2">
-                  <span className="text-3xl font-bold text-slate-800">
+                  <span className="text-2xl md:text-3xl font-bold text-slate-800">
                     {stat.value}
                   </span>
                 </div>
@@ -165,11 +164,11 @@ export default function SuperadminDashboard() {
           </div>
 
           <div className="overflow-x-auto">
-            <h2 className="text-lg font-bold text-slate-800 mb-4">
+            <h2 className="text-base md:text-lg font-bold text-slate-800 mb-4">
               Recent School Registrations
             </h2>
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
-              <table className="w-full text-left text-sm text-slate-600 border-collapse min-w-[1300px]">
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 md:p-6">
+              <table className="w-full text-left text-sm text-slate-600 border-collapse" style={{minWidth: '600px'}}>
                 <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100 font-bold uppercase tracking-wider text-[10px]">
                   <tr>
                     <th className="px-6 py-4 text-left">School Name</th>

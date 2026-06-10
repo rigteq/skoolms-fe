@@ -57,8 +57,6 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       const dept = userData?.department || userData?.subject || "Department";
       setTeacherName(name);
       setTeacherDept(dept);
-
-      // Generate initials
       const parts = name.trim().split(" ");
       if (parts.length > 1) {
         setTeacherInitials((parts[0][0] + parts[parts.length - 1][0]).toUpperCase());
@@ -69,6 +67,15 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       router.push("/");
     }
   }, [router]);
+
+  useEffect(() => {
+    if (mobileSidebarOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => { document.body.style.overflow = ""; };
+  }, [mobileSidebarOpen]);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -113,40 +120,44 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
           </nav>
         </aside>
 
+        {/* Mobile Sidebar Overlay */}
+        <div
+          className={`fixed inset-0 z-40 lg:hidden transition-opacity duration-300 ${mobileSidebarOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
+          style={{ backgroundColor: "rgba(15,23,42,0.5)", backdropFilter: "blur(2px)" }}
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+
         {/* Mobile Sidebar Drawer */}
-        {mobileSidebarOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div 
-              className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm"
-              onClick={() => setMobileSidebarOpen(false)}
-            />
-            <aside className="relative flex w-64 max-w-xs flex-1 flex-col bg-white">
-              <div className="absolute right-2 top-2 p-1.5 text-slate-500 hover:text-slate-900 z-10" onClick={() => setMobileSidebarOpen(false)}>
-                <X className="h-6 w-6" />
-              </div>
-              <div className="h-16 flex items-center px-6 border-b border-slate-100 flex-shrink-0">
-                <Image src="/skoolms.png" alt="Logo" width={110} height={28} className="object-contain w-auto h-auto" priority />
-                <span className="ml-2 px-2 py-0.5 bg-green-100 text-green-700 rounded text-xs font-bold uppercase tracking-wider">Staff</span>
-              </div>
-              <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-                {navLinks.map((link, index) => {
-                  const Icon = link.icon;
-                  const isActive = pathname === link.href && link.href !== "/teacher/in-progress";
-                  return (
-                    <Link 
-                      key={index} 
-                      href={link.href} 
-                      onClick={() => setMobileSidebarOpen(false)}
-                      className={`flex items-center px-4 py-3 rounded-lg font-medium transition-colors group ${isActive ? 'bg-[#4CAF50]/10 text-[#4CAF50]' : 'text-slate-600 hover:bg-slate-50 hover:text-[#4CAF50]'}`}
-                    >
-                      <Icon className={`w-5 h-5 mr-3 flex-shrink-0 transition-transform ${!isActive && 'group-hover:scale-110'}`} /> <span className="truncate">{link.label}</span>
-                    </Link>
-                  )
-                })}
-              </nav>
-            </aside>
+        <aside
+          className={`fixed top-0 left-0 z-50 h-full w-[280px] max-w-[85vw] bg-white shadow-2xl lg:hidden flex flex-col transition-transform duration-300 ease-in-out ${mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
+        >
+          <button
+            onClick={() => setMobileSidebarOpen(false)}
+            className="absolute right-3 top-3 p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg z-10 cursor-pointer transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <div className="h-16 flex items-center px-6 border-b border-slate-100 flex-shrink-0">
+            <Image src="/skoolms.png" alt="Logo" width={110} height={28} className="object-contain w-auto h-auto" priority />
+            <span className="ml-2 px-2 py-0.5 bg-green-100 text-green-700 rounded text-xs font-bold uppercase tracking-wider">Staff</span>
           </div>
-        )}
+          <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+            {navLinks.map((link, index) => {
+              const Icon = link.icon;
+              const isActive = pathname === link.href && link.href !== "/teacher/in-progress";
+              return (
+                <Link
+                  key={index}
+                  href={link.href}
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className={`flex items-center px-4 py-3 rounded-lg font-medium transition-colors group ${isActive ? 'bg-[#4CAF50]/10 text-[#4CAF50]' : 'text-slate-600 hover:bg-slate-50 hover:text-[#4CAF50]'}`}
+                >
+                  <Icon className={`w-5 h-5 mr-3 flex-shrink-0 transition-transform ${!isActive && 'group-hover:scale-110'}`} /> <span className="truncate">{link.label}</span>
+                </Link>
+              )
+            })}
+          </nav>
+        </aside>
 
         {/* Main Content */}
         <main className="flex-1 flex flex-col overflow-hidden relative border-l border-slate-200 shadow-sm min-w-0">

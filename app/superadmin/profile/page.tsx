@@ -118,10 +118,10 @@ export default function SuperadminProfilePage() {
   }
 
   return (
-    <div className="p-8 max-w-4xl mx-auto space-y-8">
-      <div className="flex justify-between items-center">
+    <div className="p-4 md:p-6 lg:p-8 max-w-4xl mx-auto space-y-6 md:space-y-8">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">My Profile</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">My Profile</h1>
           <p className="text-slate-500 text-sm mt-1 font-medium">
             View and manage your account details and security settings.
           </p>
@@ -129,7 +129,7 @@ export default function SuperadminProfilePage() {
         {!isEditing ? (
           <button
             onClick={() => setIsEditing(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-gray-950 text-white rounded-xl text-sm font-semibold hover:bg-gray-800 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 bg-gray-950 text-white rounded-xl text-sm font-semibold hover:bg-gray-800 transition-colors shadow-sm cursor-pointer w-full sm:w-auto justify-center sm:justify-start"
           >
             <Edit className="w-4 h-4" /> Edit Profile
           </button>

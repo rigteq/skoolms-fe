@@ -367,9 +367,9 @@ export default function TeachersPage() {
         </div>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 md:mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
             Teachers Management
           </h1>
           <p className="text-slate-500 text-sm mt-1 font-medium">
@@ -378,9 +378,9 @@ export default function TeachersPage() {
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center justify-center px-4 py-2.5 bg-[#3b71ca] text-white rounded-xl hover:bg-blue-700 transition-all shadow-md shadow-blue-200/50 font-bold text-sm group"
+          className="flex items-center justify-center px-4 py-2.5 bg-[#3b71ca] text-white rounded-xl hover:bg-blue-700 transition-all shadow-md shadow-blue-200/50 font-bold text-sm group w-full sm:w-auto"
         >
-          <Plus className="w-4.5 h-4.5 mr-2 group-hover:rotate-90 transition-transform" />
+          <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform" />
           Add New Teacher
         </button>
       </div>
@@ -571,7 +571,7 @@ export default function TeachersPage() {
         </div>
 
         {/* Pagination */}
-        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/20 flex items-center justify-between text-[11px] text-slate-500 font-bold uppercase tracking-tighter">
+        <div className="px-4 md:px-6 py-4 border-t border-slate-100 bg-slate-50/20 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500 font-bold uppercase tracking-tighter">
           <span>
             Showing {paginatedTeachers.length} of {filteredTeachers.length}{" "}
             Teachers

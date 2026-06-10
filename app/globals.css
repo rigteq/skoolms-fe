@@ -5,14 +5,35 @@
   --color-primary-dark: #388E3C;
 }
 
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
   background-color: #f3f7fb;
   font-family: Arial, Helvetica, sans-serif;
+  -webkit-text-size-adjust: 100%;
 }
 
 @layer components {
   .input {
     @apply w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#4CAF50]/20 focus:border-[#4CAF50] outline-none;
+  }
+
+  .mobile-sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .mobile-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .table-responsive {
+    @apply w-full overflow-x-auto;
+  }
+  .table-responsive table {
+    @apply w-full text-left text-sm border-collapse;
+    min-width: 640px;
   }
 }

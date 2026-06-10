@@ -96,19 +96,19 @@ export default function Header({ onMenuClick }: HeaderProps) {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 z-10 sticky top-0 flex-shrink-0">
+    <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-3 md:px-6 lg:px-8 z-10 sticky top-0 flex-shrink-0">
       {/* Menu / Search Container */}
-      <div className="flex items-center space-x-4 flex-1 max-w-sm">
+      <div className="flex items-center gap-2 flex-1 min-w-0">
         {onMenuClick && (
           <button
             onClick={onMenuClick}
-            className="lg:hidden p-2 text-slate-500 hover:text-slate-700 transition-colors"
+            className="lg:hidden p-2 text-slate-500 hover:text-slate-700 transition-colors flex-shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
         )}
 
-        <div className="flex items-center w-full relative group">
+        <div className="flex items-center flex-1 max-w-xs md:max-w-sm relative group">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 group-focus-within:text-[#4CAF50] transition-colors" />
           <input
             type="text"
@@ -117,14 +117,14 @@ export default function Header({ onMenuClick }: HeaderProps) {
             onFocus={() => {
               if (searchQuery) setShowResults(true);
             }}
-            placeholder="Search student, teacher..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-100 rounded-full text-sm focus:bg-white focus:border-[#4CAF50] focus:ring-2 focus:ring-[#4CAF50]/20 outline-none transition-all"
+            placeholder="Search..."
+            className="w-full pl-9 pr-3 py-2 bg-slate-100 rounded-full text-sm focus:bg-white focus:border-[#4CAF50] focus:ring-2 focus:ring-[#4CAF50]/20 outline-none transition-all"
           />
         </div>
       </div>
 
       {/* Right Side */}
-      <div className="flex items-center space-x-4 md:space-x-6 ml-4">
+      <div className="flex items-center gap-2 md:gap-4 ml-2 flex-shrink-0">
         {/* Notification */}
         <div className="relative" ref={notificationRef}>
           <button
@@ -136,7 +136,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-3 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-20">
+            <div className="absolute right-0 mt-3 w-64 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-20">
               <p className="text-sm font-semibold text-slate-700 mb-1">Notifications</p>
               <p className="text-xs text-slate-400">No new notifications</p>
             </div>
@@ -147,13 +147,14 @@ export default function Header({ onMenuClick }: HeaderProps) {
         <div className="relative" ref={profileRef}>
           <button
             onClick={() => setShowProfile(!showProfile)}
-            className="cursor-pointer px-4 py-1.5 rounded-full bg-gradient-to-tr from-[#4CAF50] to-[#2E7D32] text-white flex items-center justify-center font-bold text-sm shadow-md hover:shadow-lg transition-all"
+            className="cursor-pointer px-3 md:px-4 py-1.5 rounded-full bg-gradient-to-tr from-[#4CAF50] to-[#2E7D32] text-white flex items-center justify-center font-bold text-xs md:text-sm shadow-md hover:shadow-lg transition-all whitespace-nowrap"
           >
-            SuperAdmin
+            <span className="hidden sm:inline">SuperAdmin</span>
+            <span className="sm:hidden">SA</span>
           </button>
 
           {showProfile && (
-            <div className="absolute right-0 mt-3 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-20 overflow-hidden">
+            <div className="absolute right-0 mt-3 w-48 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-20 overflow-hidden">
               <button
                 onClick={() => {
                   setShowProfile(false);

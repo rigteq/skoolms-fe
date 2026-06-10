@@ -316,28 +316,23 @@ export default function SchoolsPage() {
   }, []);
 
   return (
-    <div className="p-8 min-h-screen">
+    <div className="p-4 md:p-6 lg:p-8 min-h-screen">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 md:mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Schools Management</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">Schools Management</h1>
           <p className="text-slate-500 text-sm mt-1 font-medium italic">Overview of all registered educational institutions in the system.</p>
         </div>
         <button
           onClick={() => {
             setIsEditMode(false);
             setSelectedSchoolId(null);
-            setForm({
-              school_name: "",
-              address: "",
-              phone: "",
-              email: ""
-            });
+            setForm({ school_name: "", address: "", phone: "", email: "" });
             setIsModalOpen(true);
           }}
-          className="flex items-center justify-center px-6 py-3 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-2xl hover:shadow-xl transition-all shadow-lg font-bold text-sm group"
+          className="flex items-center justify-center px-5 py-2.5 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-2xl hover:shadow-xl transition-all shadow-lg font-bold text-sm group w-full sm:w-auto"
         >
-          <Plus className="w-5 h-5 mr-2 group-hover:rotate-90 transition-transform" />
+          <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform" />
           Add School
         </button>
       </div>
@@ -346,21 +341,21 @@ export default function SchoolsPage() {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
 
         {/* Search Bar */}
-        <div className="p-6 border-b border-slate-100 bg-slate-50/30 flex flex-col md:flex-row justify-between gap-4">
-          <div className="relative w-full md:w-96">
+        <div className="p-4 md:p-6 border-b border-slate-100 bg-slate-50/30 flex flex-col sm:flex-row justify-between gap-3">
+          <div className="relative w-full sm:max-w-xs md:max-w-sm">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={pageSearch}
               onChange={(e) => setPageSearch(e.target.value)}
-              placeholder="Filter school by name or email..."
+              placeholder="Filter by name or email..."
               className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#4CAF50]/20 focus:border-[#4CAF50] outline-none transition-all placeholder:text-slate-400 font-medium"
             />
           </div>
           <div className="flex gap-2">
             <button className="flex items-center px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition-colors text-sm font-semibold">
               <Filter className="w-4 h-4 mr-2 text-slate-400" />
-              Sort Filters
+              Sort
             </button>
           </div>
         </div>
@@ -383,7 +378,7 @@ export default function SchoolsPage() {
 
         {/* Responsive Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-600 border-collapse min-w-[1300px]">
+          <table className="w-full text-left text-sm text-slate-600 border-collapse" style={{minWidth: '700px'}}>
             <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100 font-bold uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="px-6 py-4 text-left">School Name</th>
@@ -481,7 +476,7 @@ export default function SchoolsPage() {
         </div>
 
         {/* Pagination Bar */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/10 flex items-center justify-between text-xs text-slate-500 font-bold px-8">
+        <div className="p-4 border-t border-slate-100 bg-slate-50/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-bold px-4 md:px-8">
           <span>Showing {filteredSchools.length} of {schools.length} entries</span>
           <div className="flex gap-2">
             <button className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors disabled:opacity-40" disabled>Previous</button>
@@ -502,7 +497,7 @@ export default function SchoolsPage() {
             />
 
             {/* Modal */}
-            <div className="relative bg-white w-full max-w-2xl max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col">
+            <div className="relative bg-white w-full max-w-lg max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col mx-4">
 
               {/* Header */}
               <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">

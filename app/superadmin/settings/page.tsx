@@ -4,7 +4,7 @@ import { Settings, Shield, Bell, User, Cloud } from "lucide-react";
 
 export default function SettingsPage() {
     return (
-        <div className="p-8">
+        <div className="p-4 md:p-6 lg:p-8">
             <div className="flex items-center gap-4 mb-8">
                 <div className="w-12 h-12 bg-[#4CAF50]/10 rounded-2xl flex items-center justify-center text-[#4CAF50]">
                     <Settings className="w-6 h-6" />
@@ -15,7 +15,7 @@ export default function SettingsPage() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-8">
                 {/* Left Column - Navigation */}
                 <div className="space-y-2">
                     {[
@@ -44,7 +44,7 @@ export default function SettingsPage() {
                             <div className="w-20 h-20 rounded-full bg-slate-100 border-4 border-slate-50 flex items-center justify-center font-black text-2xl text-slate-300">SA</div>
                             <button className="px-4 py-2 border border-[#4CAF50] text-[#4CAF50] rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#4CAF50] hover:text-white transition-all">Change Avatar</button>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
                                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Admin Identity</label>
                                 <input disabled value="SuperAdmin Root" className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl text-xs font-bold text-slate-600" />

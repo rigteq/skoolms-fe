@@ -165,17 +165,17 @@ export default function AdminDashboard() {
 
   return (
     <>
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 md:mb-8">
+        <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
           Admin Overview
         </h1>
-        <div className="space-x-4">
-          <button className="px-4 py-2 text-[#3b71ca] bg-blue-50 border border-blue-100 rounded-lg hover:bg-blue-100 font-medium text-sm transition shadow-sm">
+        <div className="flex gap-2 w-full sm:w-auto">
+          <button className="px-4 py-2 text-[#3b71ca] bg-blue-50 border border-blue-100 rounded-lg hover:bg-blue-100 font-medium text-sm transition shadow-sm flex-1 sm:flex-none">
             Generate Reports
           </button>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2 bg-[#3b71ca] text-white rounded-lg shadow-md hover:bg-blue-700 transition font-medium text-sm"
+            className="px-4 py-2 bg-[#3b71ca] text-white rounded-lg shadow-md hover:bg-blue-700 transition font-medium text-sm flex-1 sm:flex-none"
           >
             + Add New Student
           </button>

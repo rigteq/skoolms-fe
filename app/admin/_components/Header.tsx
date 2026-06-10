@@ -36,23 +36,23 @@ export default function Header({ onMenuClick }: HeaderProps) {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 z-10 flex-shrink-0">
-      <div className="flex items-center space-x-4 flex-1 max-w-sm">
+    <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-3 md:px-6 lg:px-8 z-10 flex-shrink-0">
+      <div className="flex items-center gap-2 flex-1 min-w-0">
         {onMenuClick && (
           <button
             onClick={onMenuClick}
-            className="lg:hidden p-2 text-slate-500 hover:text-slate-700 transition-colors"
+            className="lg:hidden p-2 text-slate-500 hover:text-slate-700 transition-colors flex-shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
         )}
 
-        <div className="flex items-center w-full relative">
+        <div className="flex items-center flex-1 max-w-xs md:max-w-sm relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3" />
           <input 
             type="text" 
-            placeholder="Search student, teacher..." 
-            className="w-full pl-10 pr-4 py-2 bg-slate-100 border-transparent rounded-full text-sm focus:bg-white focus:border-[#3b71ca] outline-none transition-all" 
+            placeholder="Search..." 
+            className="w-full pl-9 pr-3 py-2 bg-slate-100 border-transparent rounded-full text-sm focus:bg-white focus:border-[#3b71ca] outline-none transition-all" 
           />
         </div>
       </div>
