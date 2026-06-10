@@ -21,6 +21,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 
 export default function StudentsPage() {
   const router = useRouter();
@@ -29,11 +30,13 @@ export default function StudentsPage() {
   // Modal & Form States
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showToast, setShowToast] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [students, setStudents] = useState<any[]>([]);
   const [schools, setSchools] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     school_id: "",
@@ -48,36 +51,36 @@ export default function StudentsPage() {
     parent_phone: "",
   });
 
-  useEffect(() => {
-    const fetchStudents = async () => {
-      try {
-        setLoading(true); // start loading
+  const fetchStudents = async () => {
+    try {
+      setLoading(true);
 
-        const token = localStorage.getItem("token");
+      const token = localStorage.getItem("token");
 
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students?archived=${showArchived}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
           },
-        );
+        },
+      );
 
-        const result = await res.json();
+      const result = await res.json();
 
-        if (result.success) {
-          setStudents(result.data);
-        }
-      } catch (error) {
-        console.error("Error fetching students:", error);
-      } finally {
-        setLoading(false); // stop loading
+      if (result.success) {
+        setStudents(result.data || []);
       }
-    };
+    } catch (error) {
+      console.error("Error fetching students:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  useEffect(() => {
     fetchStudents();
-  }, []);
+  }, [showArchived]);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -155,53 +158,45 @@ export default function StudentsPage() {
 
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            school_id: form.school_id,
-            class_id: form.class_id || null,
-            full_name: form.full_name.trim(),
-            email: form.email.trim(),
-            dob: form.dob || null,
-            phone: form.phone.trim(),
-            current_address: form.current_address.trim() || null,
-            permanent_address: form.permanent_address.trim() || null,
-            parent_name: form.parent_name.trim() || null,
-            parent_phone: form.parent_phone.trim() || null,
-          }),
-        }
-      );
+      const url = isEditMode
+        ? `${process.env.NEXT_PUBLIC_API_URL}/api/students/${selectedStudentId}`
+        : `${process.env.NEXT_PUBLIC_API_URL}/api/students`;
+      const method = isEditMode ? "PATCH" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          school_id: form.school_id,
+          class_id: form.class_id || null,
+          full_name: form.full_name.trim(),
+          email: form.email.trim(),
+          dob: form.dob || null,
+          phone: form.phone.trim(),
+          current_address: form.current_address.trim() || null,
+          permanent_address: form.permanent_address.trim() || null,
+          parent_name: form.parent_name.trim() || null,
+          parent_phone: form.parent_phone.trim() || null,
+        }),
+      });
 
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        setErrors({ submit: data.message || "Failed to create student" });
+        setErrors({ submit: data.message || "Failed to save student" });
         setIsSubmitting(false);
         return;
       }
 
-      // Refresh student list
-      const studentsRes = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      const studentsData = await studentsRes.json();
-      if (studentsData.success) {
-        setStudents(studentsData.data);
-      }
-
       setIsModalOpen(false);
-      setShowToast(true);
+      toast.success(
+        isEditMode
+          ? "Student updated successfully."
+          : "Student enrolled successfully."
+      );
       setForm({
         school_id: "",
         class_id: "",
@@ -215,12 +210,117 @@ export default function StudentsPage() {
         parent_phone: "",
       });
       setErrors({});
-      setTimeout(() => setShowToast(false), 3000);
+      setIsEditMode(false);
+      setSelectedStudentId(null);
+      fetchStudents();
     } catch (err) {
       console.error(err);
-      setErrors({ submit: "Something went wrong while creating student" });
+      setErrors({ submit: "Something went wrong while saving student" });
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleEditClick = (student: any) => {
+    setIsEditMode(true);
+    setSelectedStudentId(student.id);
+    setForm({
+      school_id: student.school_id || "",
+      class_id: student.class_id || "",
+      full_name: student.full_name || "",
+      email: student.email || "",
+      dob: student.dob ? student.dob.split("T")[0] : "",
+      phone: student.phone || "",
+      current_address: student.current_address || "",
+      permanent_address: student.permanent_address || "",
+      parent_name: student.parent_name || "",
+      parent_phone: student.parent_phone || "",
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleDeleteClick = (student: any) => {
+    toast((t) => (
+      <div className="flex flex-col gap-2 p-1">
+        <p className="text-sm font-bold text-slate-800">
+          Archive Student "{student.full_name}"?
+        </p>
+        <p className="text-xs text-slate-500">
+          This will move the student to the archive list.
+        </p>
+        <div className="flex gap-2 justify-end mt-2">
+          <button
+            onClick={() => toast.dismiss(t.id)}
+            className="px-3 py-1.5 border border-slate-200 text-slate-500 text-xs font-bold rounded-lg hover:bg-slate-50 transition-all cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={async () => {
+              toast.dismiss(t.id);
+              await handleDeleteConfirm(student.id);
+            }}
+            className="px-3 py-1.5 bg-rose-600 text-white text-xs font-bold rounded-lg hover:bg-rose-700 transition-all shadow-md cursor-pointer"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>
+    ), {
+      duration: Infinity,
+      position: "top-center",
+      style: {
+        borderRadius: "1rem",
+        background: "#fff",
+        color: "#333",
+        boxShadow: "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",
+        border: "1px solid #f1f5f9",
+        padding: "1rem"
+      }
+    });
+  };
+
+  const handleDeleteConfirm = async (id: string) => {
+    try {
+      setIsSubmitting(true);
+      const token = localStorage.getItem("token");
+
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/students/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!res.ok) throw new Error("Failed to delete student");
+
+      toast.success("Student archived successfully");
+      fetchStudents();
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Failed to delete student");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUnarchive = async (id: string) => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/students/${id}/unarchive`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!res.ok) throw new Error("Failed to unarchive student");
+
+      toast.success("Student unarchived successfully");
+      fetchStudents();
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Failed to unarchive student");
     }
   };
 
@@ -233,23 +333,27 @@ export default function StudentsPage() {
   }, []);
 
   return (
-    <div className="p-8 min-h-screen">
+    <div className="p-4 md:p-6 lg:p-8 min-h-screen">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 md:mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
             Students Management
           </h1>
           <p className="text-slate-500 text-sm mt-1 font-medium italic">
-            Monitor student enrollments, academic progress, and personal records
-            across all schools.
+            Monitor student enrollments and personal records across all schools.
           </p>
         </div>
         <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center justify-center px-6 py-3 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-2xl hover:shadow-xl transition-all shadow-lg font-bold text-sm group"
+          onClick={() => {
+            setIsEditMode(false);
+            setSelectedStudentId(null);
+            setForm({ school_id: "", class_id: "", full_name: "", email: "", dob: "", phone: "", current_address: "", permanent_address: "", parent_name: "", parent_phone: "" });
+            setIsModalOpen(true);
+          }}
+          className="flex items-center justify-center px-5 py-2.5 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-2xl hover:shadow-xl transition-all shadow-lg font-bold text-sm group w-full sm:w-auto"
         >
-          <Plus className="w-5 h-5 mr-2 group-hover:rotate-90 transition-transform" />
+          <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform" />
           Add Student
         </button>
       </div>
@@ -257,32 +361,47 @@ export default function StudentsPage() {
       {/* Data Container with Card Style */}
       <div className="bg-white rounded-3xl shadow-xl border border-slate-200/60 overflow-hidden flex flex-col">
         {/* Search & Filter Header */}
-        <div className="p-6 border-b border-slate-100 bg-slate-50/30 flex flex-col md:flex-row justify-between gap-4">
-          <div className="relative w-full md:w-96">
+        <div className="p-4 md:p-6 border-b border-slate-100 bg-slate-50/30 flex flex-col sm:flex-row justify-between gap-3">
+          <div className="relative w-full sm:max-w-xs md:max-w-sm">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={pageSearch}
               onChange={(e) => setPageSearch(e.target.value)}
-              placeholder="filter student by name, email address, or phone number..."
+              placeholder="Filter by name or email..."
               className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#4CAF50]/20 focus:border-[#4CAF50] outline-none transition-all placeholder:text-slate-400 font-medium"
             />
           </div>
           <div className="flex gap-2">
             <button className="flex items-center px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition-colors text-sm font-semibold">
               <Filter className="w-4 h-4 mr-2 text-slate-400" />
-              Sort Filters
+              Sort
             </button>
           </div>
         </div>
 
+        {/* Active/Archived Tabs */}
+        <div className="px-6 py-2 border-b border-slate-100 flex gap-4 bg-slate-50/10">
+          <button
+            onClick={() => setShowArchived(false)}
+            className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${!showArchived ? "bg-[#4CAF50] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            Active Students
+          </button>
+          <button
+            onClick={() => setShowArchived(true)}
+            className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${showArchived ? "bg-[#4CAF50] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            Archived Students
+          </button>
+        </div>
+
         {/* Responsive Table UI */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-600 border-collapse min-w-[1300px]">
+          <table className="w-full text-left text-sm text-slate-600 border-collapse" style={{minWidth: '900px'}}>
             <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100 font-extrabold uppercase tracking-widest text-[10px]">
               <tr>
-                <th className="px-6 py-4 text-left">ID</th>
-                <th className="px-6 py- text-left">Student Name</th>
+                <th className="px-6 py-4 text-left">Student Name</th>
                 <th className="px-6 py-4 text-left">Email</th>
                 <th className="px-6 py-4 text-left">DOB</th>
                 <th className="px-6 py-4 text-left">Current Address</th>
@@ -296,7 +415,7 @@ export default function StudentsPage() {
             <tbody className="divide-y divide-slate-50 border-b border-slate-50">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="px-8 py-32 text-center">
+                  <td colSpan={9} className="px-8 py-32 text-center">
                     <div className="flex flex-col items-center justify-center gap-4">
                       <div className="w-12 h-12 rounded-full border-4 border-slate-200 border-t-[#4CAF50] animate-spin"></div>
                       <h3 className="text-lg font-bold text-slate-500">
@@ -314,10 +433,6 @@ export default function StudentsPage() {
                     key={student.id}
                     className="hover:bg-slate-50/40 transition-all group/row"
                   >
-                    <td className="px-6 py-4">
-                      {student.id.substring(0, 8) || "N/A"}
-                    </td>
-
                     <td className="px-6 py-4">{student.full_name || "N/A"}</td>
 
                     <td className="px-6 py-4">{student.email || "N/A"}</td>
@@ -335,7 +450,7 @@ export default function StudentsPage() {
                     </td>
 
                     <td className="px-6 py-4">
-                      {student.parent_phone || "N/A"}
+                      {student.phone || "N/A"}
                     </td>
 
                     <td className="px-6 py-4">{student.class_name || "N/A"}</td>
@@ -346,25 +461,38 @@ export default function StudentsPage() {
 
                     <td className="px-6 py-4 w-[120px]">
                       <div className="flex items-center justify-end gap-2">
-                        <button
-                          className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
-                          title="Edit school"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
-                          title="Delete school"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {showArchived ? (
+                          <button
+                            onClick={() => handleUnarchive(student.id)}
+                            className="px-3 py-1.5 bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                          >
+                            Unarchive
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleEditClick(student)}
+                              className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
+                              title="Edit student"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteClick(student)}
+                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                              title="Archive student"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={10} className="px-8 py-32 text-center">
+                  <td colSpan={9} className="px-8 py-32 text-center">
                     <h3 className="text-lg font-bold text-slate-400">
                       No Students Found
                     </h3>
@@ -379,23 +507,12 @@ export default function StudentsPage() {
         </div>
 
         {/* Professional Footer / Stats */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/10 flex items-center justify-between text-xs text-slate-500 font-bold px-8">
-          <span>
-            Showing {filteredStudents.length} of {students.length} entries
-          </span>
+        <div className="p-4 border-t border-slate-100 bg-slate-50/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-bold px-4 md:px-8">
+          <span>Showing {filteredStudents.length} of {students.length} entries</span>
           <div className="flex gap-2">
-            <button
-              className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors disabled:opacity-40"
-              disabled
-            >
-              Previous
-            </button>
-            <button className="px-3 py-1.5 bg-[#4CAF50] text-white rounded-lg shadow-sm">
-              1
-            </button>
-            <button className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors">
-              Next
-            </button>
+            <button className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors disabled:opacity-40" disabled>Previous</button>
+            <button className="px-3 py-1.5 bg-[#4CAF50] text-white rounded-lg shadow-sm">1</button>
+            <button className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors">Next</button>
           </div>
         </div>
       </div>
@@ -410,7 +527,7 @@ export default function StudentsPage() {
           />
 
           {/* Modal Body */}
-          <div className="relative bg-white w-full max-w-3xl max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col">
+          <div className="relative bg-white w-full max-w-2xl max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col mx-2 sm:mx-4">
             {/* Modal Header */}
             <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 flex-shrink-0">
               <div className="flex items-center gap-4">
@@ -419,7 +536,7 @@ export default function StudentsPage() {
                 </div>
                 <div>
                   <h3 className="font-black text-slate-800 text-xl tracking-tight">
-                    New Student
+                    {isEditMode ? "Edit Student" : "New Student"}
                   </h3>
                   <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mt-0.5">
                     Academic Year 2026-27
@@ -693,7 +810,7 @@ export default function StudentsPage() {
                 </div>
               </div>
 
-              {/* Form Action Buttons */}
+               {/* Form Action Buttons */}
               <div className="mt-10 flex gap-4 flex-shrink-0">
                 <button
                   type="button"
@@ -710,10 +827,10 @@ export default function StudentsPage() {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 mr-3 animate-spin" />
-                      Processing enrollment...
+                      Saving profile...
                     </>
                   ) : (
-                    "Create Student"
+                    isEditMode ? "Save Changes" : "Create Student"
                   )}
                 </button>
               </div>
@@ -722,28 +839,6 @@ export default function StudentsPage() {
         </div>
       )}
 
-      {/* Success Toast Notification */}
-      {showToast && (
-        <div className="fixed bottom-10 right-10 z-[60] bg-slate-900 border border-slate-800 text-white px-8 py-5 rounded-[1.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.3)] flex items-center gap-5 animate-in slide-in-from-right duration-500">
-          <div className="w-10 h-10 bg-emerald-500 rounded-full flex items-center justify-center flex-shrink-0 shadow-[0_0_20px_rgba(16,185,129,0.4)]">
-            <CheckCircle className="w-6 h-6" />
-          </div>
-          <div className="pr-6 border-r border-slate-800">
-            <p className="font-black text-sm tracking-tight leading-none text-white uppercase">
-              Registry Success
-            </p>
-            <p className="text-slate-400 text-[10px] font-bold mt-1 uppercase tracking-widest">
-              Student profile has been initialized
-            </p>
-          </div>
-          <button
-            onClick={() => setShowToast(false)}
-            className="text-slate-500 hover:text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      )}
-    </div>
+     </div>
   );
 }

@@ -29,7 +29,11 @@ const menuItems = [
   { name: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
-export default function Sidebar() {
+interface SidebarProps {
+  closeMobileSidebar?: () => void;
+}
+
+export default function Sidebar({ closeMobileSidebar }: SidebarProps) {
   const pathname = usePathname();
 
   const isActive = (href: string) => {
@@ -52,6 +56,7 @@ export default function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={closeMobileSidebar}
               className={`flex items-center px-4 py-3 rounded-lg transition-colors ${active
                   ? "bg-[#3b71ca]/10 text-[#3b71ca] font-bold shadow-sm"
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"

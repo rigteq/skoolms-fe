@@ -4,6 +4,7 @@ import {
   Search,
   Plus,
   Eye,
+  EyeOff,
   Edit,
   Trash2,
   Filter,
@@ -27,9 +28,12 @@ export default function TeachersPage() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
     full_name: "",
     email: "",
+    password: "",
     phone: "",
     school_id: "",
     subject_specialization: "",
@@ -58,7 +62,7 @@ export default function TeachersPage() {
       const token = localStorage.getItem("token");
 
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers`,
+        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers?archived=${showArchived}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -108,7 +112,6 @@ export default function TeachersPage() {
         })(),
       }));
 
-      // THIS WAS MISSING
       setTeachers(formatted);
     } catch (error) {
       console.error("Error fetching teachers:", error);
@@ -118,15 +121,16 @@ export default function TeachersPage() {
   };
 
   useEffect(() => {
-    fetchClasses();
-    fetchSchools();
-  }, []);
-
-  useEffect(() => {
-    if (classes.length > 0 && schools.length > 0) {
-      fetchTeachers(classes, schools);
-    }
-  }, [classes, schools]);
+    const initData = async () => {
+      setLoading(true);
+      const [clsList, schList] = await Promise.all([
+        fetchClasses(),
+        fetchSchools()
+      ]);
+      await fetchTeachers(clsList, schList);
+    };
+    initData();
+  }, [showArchived]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-GB", {
@@ -147,6 +151,7 @@ export default function TeachersPage() {
   const [errors, setErrors] = useState({
     full_name: "",
     email: "",
+    password: "",
     phone: "",
     school_id: "",
     subject_specialization: "",
@@ -179,10 +184,12 @@ export default function TeachersPage() {
         );
 
         setClasses(uniqueClasses);
+        return uniqueClasses;
       }
     } catch (error) {
       console.error("Error fetching classes:", error);
     }
+    return [];
   };
 
   const fetchSchools = async () => {
@@ -199,10 +206,12 @@ export default function TeachersPage() {
 
       if (json.success) {
         setSchools(json.data);
+        return json.data;
       }
     } catch (error) {
       console.error("Error fetching schools:", error);
     }
+    return [];
   };
 
   const validateTeacher = () => {
@@ -211,6 +220,7 @@ export default function TeachersPage() {
     const newErrors = {
       full_name: "",
       email: "",
+      password: "",
       phone: "",
       school_id: "",
       subject_specialization: "",
@@ -230,6 +240,11 @@ export default function TeachersPage() {
       valid = false;
     }
 
+    if (!isEditMode && !form.password.trim()) {
+      newErrors.password = "Password is required";
+      valid = false;
+    }
+
     if (form.phone && form.phone.length !== 10) {
       newErrors.phone = "Phone must be 10 digits";
       valid = false;
@@ -242,11 +257,6 @@ export default function TeachersPage() {
 
     if (!form.subject_specialization.trim()) {
       newErrors.subject_specialization = "Subject is required";
-      valid = false;
-    }
-
-    if (form.class_ids.length === 0) {
-      newErrors.class_ids = "Select at least one class";
       valid = false;
     }
 
@@ -289,7 +299,7 @@ export default function TeachersPage() {
       const payload = {
         full_name: form.full_name.trim(),
         email: form.email.trim(),
-        password: "password123",
+        ...(isEditMode ? {} : { password: form.password }),
         phone: form.phone.trim(),
         school_id: form.school_id,
         subject_specialization: form.subject_specialization.trim(),
@@ -328,6 +338,7 @@ export default function TeachersPage() {
       setForm({
         full_name: "",
         email: "",
+        password: "",
         phone: "",
         school_id: "",
         subject_specialization: "",
@@ -337,6 +348,7 @@ export default function TeachersPage() {
       setErrors({
         full_name: "",
         email: "",
+        password: "",
         phone: "",
         school_id: "",
         subject_specialization: "",
@@ -366,6 +378,7 @@ export default function TeachersPage() {
     setForm({
       full_name: teacher.full_name || "",
       email: teacher.email || "",
+      password: "",
       phone: teacher.phone || "",
       school_id:
         schools.find((s) => s.school_name === teacher.school_name)?.id || "",
@@ -410,12 +423,41 @@ export default function TeachersPage() {
       setTeachers((prev) => prev.filter((t) => t.id !== deletingTeacher.id));
       setIsDeleteModalOpen(false);
       setDeletingTeacher(null);
-      triggerToast("Teacher has been deleted successfully.", "success");
+      triggerToast("Teacher has been archived successfully.", "success");
     } catch (error) {
       console.error(error);
       triggerToast("Delete failed", "error");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleUnarchive = async (id: string) => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/teachers/${id}/unarchive`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        triggerToast(data.message || "Failed to unarchive teacher", "error");
+        return;
+      }
+
+      triggerToast("Teacher unarchived successfully.", "success");
+      const [clsList, schList] = await Promise.all([
+        fetchClasses(),
+        fetchSchools()
+      ]);
+      await fetchTeachers(clsList, schList);
+    } catch (err) {
+      console.error("Unarchive error:", err);
+      triggerToast("Unarchive failed", "error");
     }
   };
 
@@ -433,35 +475,27 @@ export default function TeachersPage() {
   }, []);
 
   return (
-    <div className="p-8 min-h-screen">
+    <div className="p-4 md:p-6 lg:p-8 min-h-screen">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 md:mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
             Teachers Management
           </h1>
           <p className="text-slate-500 text-sm mt-1 font-medium italic">
-            Manage faculty records and classroom assignments across your
-            institution.
+            Manage faculty records and classroom assignments across your institution.
           </p>
         </div>
         <button
           onClick={() => {
             setIsEditMode(false);
             setEditingId(null);
-            setForm({
-              full_name: "",
-              email: "",
-              phone: "",
-              school_id: "",
-              subject_specialization: "",
-              class_ids: [],
-            });
+            setForm({ full_name: "", email: "", password: "", phone: "", school_id: "", subject_specialization: "", class_ids: [] });
             setIsModalOpen(true);
           }}
-          className="flex items-center justify-center px-6 py-3 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-2xl hover:shadow-xl transition-all shadow-lg font-bold text-sm group"
+          className="flex items-center justify-center px-5 py-2.5 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-2xl hover:shadow-xl transition-all shadow-lg font-bold text-sm group w-full sm:w-auto"
         >
-          <Plus className="w-5 h-5 mr-2 group-hover:rotate-90 transition-transform" />
+          <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform" />
           Add Teacher
         </button>
       </div>
@@ -469,31 +503,46 @@ export default function TeachersPage() {
       {/* Table Container Card */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
         {/* Search & Action Bar */}
-        <div className="p-6 border-b border-slate-100 bg-slate-50/30 flex flex-col md:flex-row justify-between gap-4">
-          <div className="relative w-full md:w-96">
+        <div className="p-4 md:p-6 border-b border-slate-100 bg-slate-50/30 flex flex-col sm:flex-row justify-between gap-3">
+          <div className="relative w-full sm:max-w-xs md:max-w-sm">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={pageSearch}
               onChange={(e) => setPageSearch(e.target.value)}
-              placeholder="Filter teacher by subject or user ID..."
+              placeholder="Filter by name or subject..."
               className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#4CAF50]/20 focus:border-[#4CAF50] outline-none transition-all placeholder:text-slate-400"
             />
           </div>
           <div className="flex gap-2">
             <button className="flex items-center px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition-colors text-sm font-semibold">
               <Filter className="w-4 h-4 mr-2 text-slate-400" />
-              Sort Filters
+              Sort
             </button>
           </div>
         </div>
 
+        {/* Active/Archived Tabs */}
+        <div className="px-6 py-2 border-b border-slate-100 flex gap-4 bg-slate-50/10">
+          <button
+            onClick={() => setShowArchived(false)}
+            className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${!showArchived ? "bg-[#4CAF50] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            Active Teachers
+          </button>
+          <button
+            onClick={() => setShowArchived(true)}
+            className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${showArchived ? "bg-[#4CAF50] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            Archived Teachers
+          </button>
+        </div>
+
         {/* Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-600 border-collapse min-w-[1300px]">
+          <table className="w-full text-left text-sm text-slate-600 border-collapse" style={{minWidth: '780px'}}>
             <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100 font-bold uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="px-6 py-4 text-left">ID</th>
                 <th className="px-6 py-4 text-left">Teacher Name</th>
                 <th className="px-6 py-4 text-left">Email</th>
                 <th className="px-6 py-4 text-left">Phone</th>
@@ -504,9 +553,9 @@ export default function TeachersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 border-b border-slate-50">
-              {loading ? (
+               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-8 py-32 text-center">
+                  <td colSpan={7} className="px-8 py-32 text-center">
                     <div className="flex flex-col items-center justify-center gap-4">
                       {/* Spinner */}
                       <div className="w-12 h-12 rounded-full border-4 border-slate-200 border-t-[#4CAF50] animate-spin"></div>
@@ -525,14 +574,10 @@ export default function TeachersPage() {
                 </tr>
               ) : filteredTeachers.length > 0 ? (
                 filteredTeachers.map((teacher) => (
-                  <tr
+                   <tr
                     key={teacher.id}
                     className="hover:bg-slate-50/40 transition-all group/row"
                   >
-                    <td className="px-6 py-4">
-                      {teacher.id?.substring(0, 8) || "N/A"}
-                    </td>
-
                     <td className="px-6 py-4">{teacher.full_name || "N/A"}</td>
 
                     <td className="px-6 py-4">{teacher.email || "N/A"}</td>
@@ -557,21 +602,33 @@ export default function TeachersPage() {
                         : "N/A"}
                     </td>
 
-                    <td className="px-6 py-4 w-[120px]">
+                     <td className="px-6 py-4 w-[120px]">
                       <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleEditClick(teacher)}
-                          className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
-                          title="Edit school"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteClick(teacher)}
-                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {showArchived ? (
+                          <button
+                            onClick={() => handleUnarchive(teacher.id)}
+                            className="px-3 py-1.5 bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                          >
+                            Unarchive
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleEditClick(teacher)}
+                              className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
+                              title="Edit teacher"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteClick(teacher)}
+                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                              title="Delete teacher"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -593,23 +650,12 @@ export default function TeachersPage() {
         </div>
 
         {/* Pagination Simulation */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/10 flex items-center justify-between text-xs text-slate-500 font-bold px-8">
-          <span>
-            Showing {filteredTeachers.length} of {teachers.length} entries
-          </span>
+        <div className="p-4 border-t border-slate-100 bg-slate-50/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-bold px-4 md:px-8">
+          <span>Showing {filteredTeachers.length} of {teachers.length} entries</span>
           <div className="flex gap-2">
-            <button
-              className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors disabled:opacity-40"
-              disabled
-            >
-              Previous
-            </button>
-            <button className="px-3 py-1.5 bg-[#4CAF50] text-white rounded-lg shadow-sm">
-              1
-            </button>
-            <button className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors">
-              Next
-            </button>
+            <button className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors disabled:opacity-40" disabled>Previous</button>
+            <button className="px-3 py-1.5 bg-[#4CAF50] text-white rounded-lg shadow-sm">1</button>
+            <button className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors">Next</button>
           </div>
         </div>
       </div>
@@ -628,7 +674,7 @@ export default function TeachersPage() {
           />
 
           {/* Modal */}
-          <div className="relative bg-white w-full max-w-2xl max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col">
+          <div className="relative bg-white w-full max-w-lg max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col mx-4">
             {/* Header */}
             <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-4">
@@ -685,7 +731,7 @@ export default function TeachersPage() {
                   )}
                 </div>
 
-                {/* Email */}
+                 {/* Email */}
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
                     Email Address <span className="text-rose-500">*</span>
@@ -705,6 +751,42 @@ export default function TeachersPage() {
                     </p>
                   )}
                 </div>
+
+                {/* Password field */}
+                {!isEditMode && (
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                      Password <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        placeholder="Enter password"
+                        value={form.password}
+                        onChange={(e) =>
+                          setForm({ ...form, password: e.target.value })
+                        }
+                        className="w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 focus:ring-4 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50] outline-none pr-12"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                    {errors.password && (
+                      <p className="text-[9px] text-rose-500 font-bold ml-1">
+                        {errors.password}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* Phone */}
                 <div className="space-y-1.5">

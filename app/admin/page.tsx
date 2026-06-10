@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 
 export default function AdminDashboard() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -18,60 +19,92 @@ export default function AdminDashboard() {
   //This is for loading screen. When page loads → loading is true. After API complete → loading is false Used to show loading UI.
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) return;
+  const [classes, setClasses] = useState<any[]>([]);
+  const [form, setForm] = useState({
+    class_id: "",
+    full_name: "",
+    email: "",
+    dob: "",
+    phone: "",
+    current_address: "",
+    permanent_address: "",
+    parent_name: "",
+    parent_phone: "",
+  });
+  const [addErrors, setAddErrors] = useState<Record<string, string>>({});
+  const [sameAsCurrent, setSameAsCurrent] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-        // Fetch summary stats
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/insights/summary`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
+  const fetchDashboard = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+
+      // Fetch summary stats
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/insights/summary`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
-        );
+        },
+      );
 
-        if (res.ok) {
-          const result = await res.json();
-          if (result.success) {
-            setDashboardData((prev) => ({ ...prev, ...result.data }));
-          }
+      if (res.ok) {
+        const result = await res.json();
+        if (result.success) {
+          setDashboardData((prev) => ({ ...prev, ...result.data }));
         }
-
-        // Fetch latest students separately if not in summary
-        const studentRes = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/students?limit=5&sort=created_at:desc`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-
-        if (studentRes.ok) {
-          const studentResult = await studentRes.json();
-          if (studentResult.success) {
-            setDashboardData((prev) => ({
-              ...prev,
-              latestStudents: studentResult.data.students || studentResult.data,
-            }));
-          }
-        }
-      } catch (error) {
-        console.error("Error fetching dashboard data:", error);
-      } finally {
-        setLoading(false);
       }
-    };
 
+      // Fetch latest students separately if not in summary
+      const studentRes = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students?limit=5&sort=created_at:desc`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (studentRes.ok) {
+        const studentResult = await studentRes.json();
+        if (studentResult.success) {
+          setDashboardData((prev) => ({
+            ...prev,
+            latestStudents: studentResult.data.students || studentResult.data,
+          }));
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching dashboard data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchClasses = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/classes`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setClasses(data.data || []);
+      }
+    } catch (err) {
+      console.error("Error fetching classes:", err);
+    }
+  };
+
+  useEffect(() => {
     fetchDashboard();
+    fetchClasses();
   }, []);
 
   //   Helpers
@@ -132,17 +165,17 @@ export default function AdminDashboard() {
 
   return (
     <>
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 md:mb-8">
+        <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
           Admin Overview
         </h1>
-        <div className="space-x-4">
-          <button className="px-4 py-2 text-[#3b71ca] bg-blue-50 border border-blue-100 rounded-lg hover:bg-blue-100 font-medium text-sm transition shadow-sm">
+        <div className="flex gap-2 w-full sm:w-auto">
+          <button className="px-4 py-2 text-[#3b71ca] bg-blue-50 border border-blue-100 rounded-lg hover:bg-blue-100 font-medium text-sm transition shadow-sm flex-1 sm:flex-none">
             Generate Reports
           </button>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2 bg-[#3b71ca] text-white rounded-lg shadow-md hover:bg-blue-700 transition font-medium text-sm"
+            className="px-4 py-2 bg-[#3b71ca] text-white rounded-lg shadow-md hover:bg-blue-700 transition font-medium text-sm flex-1 sm:flex-none"
           >
             + Add New Student
           </button>
@@ -177,11 +210,81 @@ export default function AdminDashboard() {
 
             <form
               className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                setIsModalOpen(false);
+                if (!form.full_name.trim()) {
+                  setAddErrors({ full_name: "Full Name is required" });
+                  return;
+                }
+                if (!form.phone.trim()) {
+                  setAddErrors({ phone: "Phone number is required" });
+                  return;
+                }
+                if (!form.class_id) {
+                  setAddErrors({ class_id: "Class is required" });
+                  return;
+                }
+
+                setIsSubmitting(true);
+                try {
+                  const token = localStorage.getItem("token");
+                  const res = await fetch(
+                    `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
+                    {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                      },
+                      body: JSON.stringify({
+                        class_id: form.class_id || null,
+                        full_name: form.full_name.trim(),
+                        email: form.email.trim() || null,
+                        dob: form.dob || null,
+                        phone: form.phone.trim(),
+                        current_address: form.current_address.trim() || null,
+                        permanent_address: form.permanent_address.trim() || null,
+                        parent_name: form.parent_name.trim() || null,
+                        parent_phone: form.parent_phone.trim() || null,
+                      }),
+                    }
+                  );
+
+                  const data = await res.json();
+                  if (!res.ok || !data.success) {
+                    setAddErrors({ submit: data.message || "Failed to create student" });
+                    return;
+                  }
+
+                  toast.success("Student registered successfully!");
+                  setIsModalOpen(false);
+                  setForm({
+                    class_id: "",
+                    full_name: "",
+                    email: "",
+                    dob: "",
+                    phone: "",
+                    current_address: "",
+                    permanent_address: "",
+                    parent_name: "",
+                    parent_phone: "",
+                  });
+                  setAddErrors({});
+                  setSameAsCurrent(false);
+                  fetchDashboard();
+                } catch (err: any) {
+                  console.error(err);
+                  setAddErrors({ submit: err.message || "Failed to register student" });
+                } finally {
+                  setIsSubmitting(false);
+                }
               }}
             >
+              {addErrors.submit && (
+                <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl animate-in fade-in duration-300">
+                  {addErrors.submit}
+                </div>
+              )}
               {/* Basic Information */}
               <section>
                 <div className="flex items-center gap-2 mb-6">
@@ -199,8 +302,13 @@ export default function AdminDashboard() {
                       required
                       type="text"
                       placeholder="e.g. Michael Scott"
+                      value={form.full_name}
+                      onChange={(e) => setForm({ ...form, full_name: e.target.value })}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                     />
+                    {addErrors.full_name && (
+                      <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.full_name}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
@@ -209,6 +317,8 @@ export default function AdminDashboard() {
                     <input
                       type="email"
                       placeholder="e.g. michael@student.edu"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                     />
                   </div>
@@ -220,8 +330,18 @@ export default function AdminDashboard() {
                       required
                       type="tel"
                       placeholder="e.g. +1 234-567-890"
+                      value={form.phone}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, "");
+                        if (val.length <= 10) {
+                          setForm({ ...form, phone: val });
+                        }
+                      }}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                     />
+                    {addErrors.phone && (
+                      <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.phone}</p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
@@ -229,6 +349,8 @@ export default function AdminDashboard() {
                     </label>
                     <input
                       type="date"
+                      value={form.dob}
+                      onChange={(e) => setForm({ ...form, dob: e.target.value })}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 font-bold cursor-pointer"
                     />
                   </div>
@@ -250,13 +372,20 @@ export default function AdminDashboard() {
                     </label>
                     <select
                       required
+                      value={form.class_id}
+                      onChange={(e) => setForm({ ...form, class_id: e.target.value })}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 cursor-pointer"
                     >
                       <option value="">Select Class</option>
-                      <option value="10">Class 10</option>
-                      <option value="11">Class 11</option>
-                      <option value="12">Class 12</option>
+                      {classes.map((cls) => (
+                        <option key={cls.id} value={cls.id}>
+                          {cls.class_name}
+                        </option>
+                      ))}
                     </select>
+                    {addErrors.class_id && (
+                      <p className="text-[10px] text-rose-500 font-bold ml-1">{addErrors.class_id}</p>
+                    )}
                   </div>
                 </section>
                 <section>
@@ -275,6 +404,8 @@ export default function AdminDashboard() {
                         required
                         type="text"
                         placeholder="e.g. Robert Scott"
+                        value={form.parent_name}
+                        onChange={(e) => setForm({ ...form, parent_name: e.target.value })}
                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                       />
                     </div>
@@ -286,6 +417,13 @@ export default function AdminDashboard() {
                         required
                         type="tel"
                         placeholder="e.g. +1 987-654-321"
+                        value={form.parent_phone}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/\D/g, "");
+                          if (val.length <= 10) {
+                            setForm({ ...form, parent_phone: val });
+                          }
+                        }}
                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                       />
                     </div>
@@ -305,6 +443,14 @@ export default function AdminDashboard() {
                   <label className="flex items-center gap-2 cursor-pointer group">
                     <input
                       type="checkbox"
+                      checked={sameAsCurrent}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSameAsCurrent(checked);
+                        if (checked) {
+                          setForm((prev) => ({ ...prev, permanent_address: prev.current_address }));
+                        }
+                      }}
                       className="w-4 h-4 rounded border-slate-300 text-[#3b71ca] focus:ring-[#3b71ca]/20 cursor-pointer"
                     />
                     <span className="text-[10px] font-extrabold text-slate-500 group-hover:text-slate-700 transition-colors uppercase tracking-tight">
@@ -321,6 +467,15 @@ export default function AdminDashboard() {
                       required
                       rows={3}
                       placeholder="Full street address..."
+                      value={form.current_address}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm((prev) => ({
+                          ...prev,
+                          current_address: val,
+                          permanent_address: sameAsCurrent ? val : prev.permanent_address,
+                        }));
+                      }}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400"
                     ></textarea>
                   </div>
@@ -331,7 +486,10 @@ export default function AdminDashboard() {
                     <textarea
                       rows={3}
                       placeholder="Full street address..."
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400"
+                      value={form.permanent_address}
+                      onChange={(e) => setForm({ ...form, permanent_address: e.target.value })}
+                      disabled={sameAsCurrent}
+                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400 disabled:opacity-60"
                     ></textarea>
                   </div>
                 </div>
@@ -347,9 +505,10 @@ export default function AdminDashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="px-10 py-3 bg-[#3b71ca] text-white font-bold text-sm rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50"
+                  disabled={isSubmitting}
+                  className="px-10 py-3 bg-[#3b71ca] text-white font-bold text-sm rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 disabled:opacity-50"
                 >
-                  Add Student
+                  {isSubmitting ? "Adding..." : "Add Student"}
                 </button>
               </div>
             </form>

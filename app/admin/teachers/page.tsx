@@ -10,8 +10,11 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useEffect, useState, useMemo } from "react";
+import toast from "react-hot-toast";
 
 type Teacher = {
   id: string;
@@ -30,6 +33,8 @@ export default function TeachersPage() {
   // Basic States
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [classes, setClasses] = useState<ClassType[]>([]);
@@ -87,7 +92,7 @@ export default function TeachersPage() {
       setLoading(true);
       const token = localStorage.getItem("token");
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers`,
+        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers?archived=${showArchived}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -113,7 +118,7 @@ export default function TeachersPage() {
 
   useEffect(() => {
     fetchTeachers();
-  }, []);
+  }, [showArchived]);
 
   // Memoized Filtering Logic
   const filteredTeachers = useMemo(() => {
@@ -249,14 +254,40 @@ export default function TeachersPage() {
 
       const data = await res.json();
       if (data.success) {
-        setSuccessMessage("Teacher Deleted Successfully  ");
+        setSuccessMessage("Teacher Deleted Successfully");
         setShowSuccess(true);
         setTimeout(() => setShowSuccess(false), 3000);
         setIsDeleteModalOpen(false);
-        setTeachers((prev) => prev.filter((t) => t.id !== selectedTeacher.id));
+        fetchTeachers();
       }
     } catch (error) {
       console.error("Delete error:", error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleUnarchive = async (id: string) => {
+    setIsProcessing(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers/${id}/unarchive`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      const data = await res.json();
+      if (data.success) {
+        setSuccessMessage("Teacher Unarchived Successfully");
+        setShowSuccess(true);
+        setTimeout(() => setShowSuccess(false), 3000);
+        fetchTeachers();
+      }
+    } catch (error) {
+      console.error("Unarchive error:", error);
     } finally {
       setIsProcessing(false);
     }
@@ -300,7 +331,7 @@ export default function TeachersPage() {
         setSelectedClasses([]);
         fetchTeachers(); // Refresh list instead of reload
       } else {
-        alert(data.message || "Error creating teacher");
+        toast.error(data.message || "Error creating teacher");
       }
     } catch (error) {
       console.error("Error:", error);
@@ -336,9 +367,9 @@ export default function TeachersPage() {
         </div>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 md:mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">
             Teachers Management
           </h1>
           <p className="text-slate-500 text-sm mt-1 font-medium">
@@ -347,9 +378,9 @@ export default function TeachersPage() {
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center justify-center px-4 py-2.5 bg-[#3b71ca] text-white rounded-xl hover:bg-blue-700 transition-all shadow-md shadow-blue-200/50 font-bold text-sm group"
+          className="flex items-center justify-center px-4 py-2.5 bg-[#3b71ca] text-white rounded-xl hover:bg-blue-700 transition-all shadow-md shadow-blue-200/50 font-bold text-sm group w-full sm:w-auto"
         >
-          <Plus className="w-4.5 h-4.5 mr-2 group-hover:rotate-90 transition-transform" />
+          <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform" />
           Add New Teacher
         </button>
       </div>
@@ -387,6 +418,22 @@ export default function TeachersPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Active/Archived Tabs */}
+      <div className="px-6 py-2 border-b border-slate-100 flex gap-4 bg-slate-50/10 mb-4">
+        <button
+          onClick={() => setShowArchived(false)}
+          className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${!showArchived ? "bg-[#3b71ca] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+        >
+          Active Teachers
+        </button>
+        <button
+          onClick={() => setShowArchived(true)}
+          className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${showArchived ? "bg-[#3b71ca] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+        >
+          Archived Teachers
+        </button>
       </div>
 
       {/* Table */}
@@ -480,20 +527,31 @@ export default function TeachersPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => handleEditClick(teacher.id)}
-                          className="p-2 text-slate-400 hover:text-[#3b71ca] hover:bg-blue-50 rounded-lg transition-all"
-                          title="Edit"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteClick(teacher)}
-                          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {showArchived ? (
+                          <button
+                            onClick={() => handleUnarchive(teacher.id)}
+                            className="px-3 py-1.5 bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                          >
+                            Unarchive
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleEditClick(teacher.id)}
+                              className="p-2 text-slate-400 hover:text-[#3b71ca] hover:bg-blue-50 rounded-lg transition-all"
+                              title="Edit"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteClick(teacher)}
+                              className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -513,7 +571,7 @@ export default function TeachersPage() {
         </div>
 
         {/* Pagination */}
-        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/20 flex items-center justify-between text-[11px] text-slate-500 font-bold uppercase tracking-tighter">
+        <div className="px-4 md:px-6 py-4 border-t border-slate-100 bg-slate-50/20 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-500 font-bold uppercase tracking-tighter">
           <span>
             Showing {paginatedTeachers.length} of {filteredTeachers.length}{" "}
             Teachers
@@ -601,15 +659,24 @@ export default function TeachersPage() {
                   <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
                     Password <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
-                    type="password"
-                    placeholder="Enter password"
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
-                  />
+                  <div className="relative">
+                    <input
+                      name="password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      required
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Enter password"
+                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium pr-12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-2">

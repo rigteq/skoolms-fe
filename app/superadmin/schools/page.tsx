@@ -2,55 +2,54 @@
 import React, { useState, useEffect } from "react";
 import { Search, Plus, Eye, Edit, Trash2, Filter, MapPin, Phone, X, Loader2, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 
 export default function SchoolsPage() {
   const router = useRouter();
   const [pageSearch, setPageSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState("");
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [deletingSchool, setDeletingSchool] = useState<any | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   const [schools, setSchools] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedSchoolId, setSelectedSchoolId] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchSchools = async () => {
+  const fetchSchools = async () => {
+    try {
+      setLoading(true);
+      const token = localStorage.getItem("token");
+
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools?archived=${showArchived}`, {
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+      });
+
+      let data;
       try {
-        const token = localStorage.getItem("token");
-
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools`, {
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`, // IMPORTANT
-          },
-        });
-
-        let data;
-        try {
-          data = await res.json();
-        } catch {
-          throw new Error("Invalid JSON response from GET /schools");
-        }
-        console.log("API RESPONSE:", data);
-
-        if (data.success) {
-          setSchools(data.data); //   store real data
-        } else {
-          console.error("Failed to fetch schools");
-        }
-      } catch (error) {
-        console.error("Error:", error);
-      } finally {
-        setLoading(false);
+        data = await res.json();
+      } catch {
+        throw new Error("Invalid JSON response from GET /schools");
       }
-    };
+      console.log("API RESPONSE:", data);
 
+      if (data.success) {
+        setSchools(data.data || []);
+      } else {
+        console.error("Failed to fetch schools");
+      }
+    } catch (error) {
+      console.error("Error:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchSchools();
-  }, []);
+  }, [showArchived]);
 
   const [form, setForm] = useState({
     school_name: "",
@@ -132,9 +131,6 @@ export default function SchoolsPage() {
 
       if (!res.ok) throw new Error(data.message || "Failed");
 
-      // Update table instantly
-      setSchools((prev) => [...prev, data.data]);
-
       // Reset form
       setForm({
         school_name: "",
@@ -144,12 +140,12 @@ export default function SchoolsPage() {
       });
 
       setIsModalOpen(false);
-      setToastMessage("School has been added successfully.");
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 3000);
+      toast.success("School has been added successfully.");
+      fetchSchools();
 
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
+      toast.error(error.message || "Failed to create school");
     } finally {
       setIsSubmitting(false);
     }
@@ -157,9 +153,6 @@ export default function SchoolsPage() {
 
   const handleUpdateSchool = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("EDIT ID:", selectedSchoolId);
-    console.log("FORM DATA:", form);
-
     if (!validate()) return;
 
     try {
@@ -168,7 +161,7 @@ export default function SchoolsPage() {
       const token = localStorage.getItem("token");
 
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools/${selectedSchoolId}`, {
-        method: "PATCH", // IMPORTANT
+        method: "PATCH",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
@@ -188,29 +181,17 @@ export default function SchoolsPage() {
         throw new Error("Invalid JSON response from UPDATE school");
       }
 
-      console.log("UPDATE RESPONSE:", data);
-
       if (!res.ok) throw new Error(data.message || "Update failed");
 
-      // Update UI instantly
-      setSchools((prev) =>
-        prev.map((s) =>
-          s.id === selectedSchoolId ? { ...s, ...form } : s
-        )
-      );
-
-      // reset
       setIsEditMode(false);
       setSelectedSchoolId(null);
-
       setIsModalOpen(false);
+      toast.success("School has been updated successfully.");
+      fetchSchools();
 
-      setToastMessage("School has been updated successfully.");
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 3000);
-
-    } catch (error) {
+    } catch (error: any) {
       console.error("Update error:", error);
+      toast.error(error.message || "Update failed");
     } finally {
       setIsSubmitting(false);
     }
@@ -231,18 +212,52 @@ export default function SchoolsPage() {
   };
 
   const handleDeleteClick = (school: any) => {
-    setDeletingSchool(school);
-    setIsDeleteModalOpen(true);
+    toast((t) => (
+      <div className="flex flex-col gap-2 p-1">
+        <p className="text-sm font-bold text-slate-800">
+          Delete School "{school.school_name}"?
+        </p>
+        <p className="text-xs text-slate-500">
+          This will cascade delete all users, classes, and students.
+        </p>
+        <div className="flex gap-2 justify-end mt-2">
+          <button
+            onClick={() => toast.dismiss(t.id)}
+            className="px-3 py-1.5 border border-slate-200 text-slate-500 text-xs font-bold rounded-lg hover:bg-slate-50 transition-all cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={async () => {
+              toast.dismiss(t.id);
+              await handleDeleteConfirm(school.id);
+            }}
+            className="px-3 py-1.5 bg-rose-600 text-white text-xs font-bold rounded-lg hover:bg-rose-700 transition-all shadow-md cursor-pointer"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>
+    ), {
+      duration: Infinity,
+      position: "top-center",
+      style: {
+        borderRadius: "1rem",
+        background: "#fff",
+        color: "#333",
+        boxShadow: "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",
+        border: "1px solid #f1f5f9",
+        padding: "1rem"
+      }
+    });
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deletingSchool) return;
-
+  const handleDeleteConfirm = async (id: string) => {
     try {
       setIsSubmitting(true);
       const token = localStorage.getItem("token");
 
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools/${deletingSchool.id}`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools/${id}`, {
         method: "DELETE",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -259,18 +274,35 @@ export default function SchoolsPage() {
       if (!res.ok) throw new Error(data.message);
 
       // Remove from UI instantly
-      setSchools((prev) => prev.filter((s) => s.id !== deletingSchool.id));
-
-      setIsDeleteModalOpen(false);
-      setDeletingSchool(null);
-      setToastMessage("School has been deleted successfully.");
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 3000);
-
-    } catch (error) {
+      setSchools((prev) => prev.filter((s) => s.id !== id));
+      toast.success("School has been archived successfully.");
+    } catch (error: any) {
       console.error("Delete error:", error);
+      toast.error(error.message || "Failed to delete school");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleUnarchive = async (id: string) => {
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools/${id}/unarchive`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!res.ok) {
+        throw new Error("Failed to unarchive school");
+      }
+
+      toast.success("School unarchived successfully");
+      fetchSchools();
+    } catch (err: any) {
+      console.error("Unarchive error:", err);
+      toast.error(err.message || "Unarchive failed");
     }
   };
 
@@ -284,28 +316,23 @@ export default function SchoolsPage() {
   }, []);
 
   return (
-    <div className="p-8 min-h-screen">
+    <div className="p-4 md:p-6 lg:p-8 min-h-screen">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 md:mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Schools Management</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">Schools Management</h1>
           <p className="text-slate-500 text-sm mt-1 font-medium italic">Overview of all registered educational institutions in the system.</p>
         </div>
         <button
           onClick={() => {
             setIsEditMode(false);
             setSelectedSchoolId(null);
-            setForm({
-              school_name: "",
-              address: "",
-              phone: "",
-              email: ""
-            });
+            setForm({ school_name: "", address: "", phone: "", email: "" });
             setIsModalOpen(true);
           }}
-          className="flex items-center justify-center px-6 py-3 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-2xl hover:shadow-xl transition-all shadow-lg font-bold text-sm group"
+          className="flex items-center justify-center px-5 py-2.5 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-2xl hover:shadow-xl transition-all shadow-lg font-bold text-sm group w-full sm:w-auto"
         >
-          <Plus className="w-5 h-5 mr-2 group-hover:rotate-90 transition-transform" />
+          <Plus className="w-4 h-4 mr-2 group-hover:rotate-90 transition-transform" />
           Add School
         </button>
       </div>
@@ -314,31 +341,46 @@ export default function SchoolsPage() {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
 
         {/* Search Bar */}
-        <div className="p-6 border-b border-slate-100 bg-slate-50/30 flex flex-col md:flex-row justify-between gap-4">
-          <div className="relative w-full md:w-96">
+        <div className="p-4 md:p-6 border-b border-slate-100 bg-slate-50/30 flex flex-col sm:flex-row justify-between gap-3">
+          <div className="relative w-full sm:max-w-xs md:max-w-sm">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={pageSearch}
               onChange={(e) => setPageSearch(e.target.value)}
-              placeholder="Filter school by name or email..."
+              placeholder="Filter by name or email..."
               className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-[#4CAF50]/20 focus:border-[#4CAF50] outline-none transition-all placeholder:text-slate-400 font-medium"
             />
           </div>
           <div className="flex gap-2">
             <button className="flex items-center px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50 transition-colors text-sm font-semibold">
               <Filter className="w-4 h-4 mr-2 text-slate-400" />
-              Sort Filters
+              Sort
             </button>
           </div>
         </div>
 
+        {/* Active/Archived Tabs */}
+        <div className="px-6 py-2 border-b border-slate-100 flex gap-4 bg-slate-50/10">
+          <button
+            onClick={() => setShowArchived(false)}
+            className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${!showArchived ? "bg-[#4CAF50] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            Active Schools
+          </button>
+          <button
+            onClick={() => setShowArchived(true)}
+            className={`px-4 py-2 text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all cursor-pointer ${showArchived ? "bg-[#4CAF50] text-white shadow-sm" : "bg-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            Archived Schools
+          </button>
+        </div>
+
         {/* Responsive Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-600 border-collapse min-w-[1300px]">
+          <table className="w-full text-left text-sm text-slate-600 border-collapse" style={{minWidth: '700px'}}>
             <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100 font-bold uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="px-6 py-4 text-left">ID</th>
                 <th className="px-6 py-4 text-left">School Name</th>
                 <th className="px-6 py-4 text-left">Email</th>
                 <th className="px-6 py-4 text-left">Phone</th>
@@ -352,7 +394,7 @@ export default function SchoolsPage() {
 
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-8 py-32 text-center">
+                  <td colSpan={5} className="px-8 py-32 text-center">
                     <div className="flex flex-col items-center justify-center gap-4">
 
                       <div className="w-12 h-12 rounded-full border-4 border-slate-200 border-t-[#4CAF50] animate-spin"></div>
@@ -372,10 +414,6 @@ export default function SchoolsPage() {
 
                 filteredSchools.map((school) => (
                   <tr key={school.id} className="hover:bg-slate-50/40 transition-all group/row">
-                    <td className="px-6 py-4">
-                      {school.id.substring(0, 8) || "N/A"}
-                    </td>
-
                     <td className="px-6 py-4">
                       {school.school_name || "N/A"}
                     </td>
@@ -398,18 +436,29 @@ export default function SchoolsPage() {
 
                     <td className="px-6 py-4 w-[120px]">
                       <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleEdit(school)}
-                          className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteClick(school)}
-                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {showArchived ? (
+                          <button
+                            onClick={() => handleUnarchive(school.id)}
+                            className="px-3 py-1.5 bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                          >
+                            Unarchive
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleEdit(school)}
+                              className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteClick(school)}
+                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -427,7 +476,7 @@ export default function SchoolsPage() {
         </div>
 
         {/* Pagination Bar */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/10 flex items-center justify-between text-xs text-slate-500 font-bold px-8">
+        <div className="p-4 border-t border-slate-100 bg-slate-50/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 font-bold px-4 md:px-8">
           <span>Showing {filteredSchools.length} of {schools.length} entries</span>
           <div className="flex gap-2">
             <button className="px-3 py-1.5 border border-slate-200 rounded-lg hover:bg-white transition-colors disabled:opacity-40" disabled>Previous</button>
@@ -448,7 +497,7 @@ export default function SchoolsPage() {
             />
 
             {/* Modal */}
-            <div className="relative bg-white w-full max-w-2xl max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col">
+            <div className="relative bg-white w-full max-w-lg max-h-[90vh] rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col mx-4">
 
               {/* Header */}
               <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
@@ -584,70 +633,6 @@ export default function SchoolsPage() {
         )
       }
 
-      {
-        showToast && (
-          <div className="fixed bottom-8 right-8 z-[60] animate-in slide-in-from-right-10 duration-500">
-            <div className="bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center border-l-4 border-emerald-500">
-              <div className="bg-emerald-500/20 p-2 rounded-lg mr-4">
-                <CheckCircle className="w-6 h-6 text-emerald-500" />
-              </div>
-              <div>
-                <p className="font-bold text-sm">Success!</p>
-                <p className="text-slate-400 text-xs mt-0.5">
-                  {toastMessage}
-                </p>
-              </div>
-            </div>
-          </div>
-        )
-      }
-
-      {/* Delete Confirmation Modal */}
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-8 animate-in fade-in duration-300">
-          {/* Overlay */}
-          <div
-            className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
-            onClick={() => setIsDeleteModalOpen(false)}
-          />
-
-          <div className="relative bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 text-center border border-slate-100 overflow-hidden animate-in zoom-in duration-300">
-            <div className="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
-              <Trash2 className="w-8 h-8" />
-            </div>
-            <h2 className="text-xl font-bold text-slate-800 mb-2">
-              Delete School?
-            </h2>
-            <p className="text-slate-500 text-sm mb-8 font-medium">
-              Are you sure you want to delete{" "}
-              <span className="font-bold text-slate-700">
-                {deletingSchool?.school_name}
-              </span>
-              ? This action will cascade delete all users, classes, and students.
-            </p>
-
-            <div className="flex gap-4">
-              <button
-                onClick={() => setIsDeleteModalOpen(false)}
-                className="flex-1 px-5 py-3 border border-slate-200 text-slate-500 font-bold text-sm hover:bg-slate-50 rounded-xl transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteConfirm}
-                disabled={isSubmitting}
-                className="flex-1 px-5 py-3 bg-rose-600 text-white font-bold text-sm rounded-xl hover:bg-rose-700 transition-all shadow-lg hover:shadow-rose-600/30 disabled:opacity-50 flex items-center justify-center"
-              >
-                {isSubmitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  "Delete School"
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div >
+     </div >
   );
 }

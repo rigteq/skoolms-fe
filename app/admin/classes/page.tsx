@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 
 //   TYPE
 type ClassType = {
@@ -110,7 +111,7 @@ export default function ClassesPage() {
 
       fetchClasses();
     } catch (error: any) {
-      alert(error.message || "Error creating class");
+      toast.error(error.message || "Error creating class");
     } finally {
       setIsProcessing(false);
     }
