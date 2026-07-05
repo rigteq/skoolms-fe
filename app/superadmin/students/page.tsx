@@ -34,6 +34,9 @@ export default function StudentsPage() {
   const [schools, setSchools] = useState<any[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
     school_id: "",
@@ -49,37 +52,70 @@ export default function StudentsPage() {
   });
 
   useEffect(() => {
-    const fetchStudents = async () => {
-      try {
-        setLoading(true); // start loading
+    if (!form.school_id) {
+      setForm((prev) => ({ ...prev, class_id: "" }));
+    }
+  }, [form.school_id]);
 
+  const resetForm = () => {
+    setForm({
+      school_id: "",
+      class_id: "",
+      full_name: "",
+      email: "",
+      dob: "",
+      phone: "",
+      current_address: "",
+      permanent_address: "",
+      parent_name: "",
+      parent_phone: "",
+    });
+    setIsEditMode(false);
+    setEditingId(null);
+  };
+
+  useEffect(() => {
+    const fetchAllData = async () => {
+      try {
+        setLoading(true);
         const token = localStorage.getItem("token");
 
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
+        const [studentRes, schoolRes, classRes] = await Promise.all([
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/students`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/classes`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
 
-        const result = await res.json();
+        const studentData = await studentRes.json();
+        const schoolData = await schoolRes.json();
+        const classData = await classRes.json();
 
-        if (result.success) {
-          setStudents(result.data);
+        if (studentData.success) {
+          setStudents(studentData.data || []);
+        }
+
+        if (schoolData.success) {
+          setSchools(schoolData.data || []);
+        }
+
+        if (classData.success) {
+          setClasses(classData.data || []);
         }
       } catch (error) {
-        console.error("Error fetching students:", error);
+        console.error("Error fetching data:", error);
       } finally {
-        setLoading(false); // stop loading
+        setLoading(false);
       }
     };
 
-    fetchStudents();
+    fetchAllData();
   }, []);
-
-  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-GB", {
@@ -96,6 +132,10 @@ export default function StudentsPage() {
       student.phone?.includes(pageSearch),
   );
 
+  const filteredClasses = classes.filter(
+    (cls) => String(cls.school_id).trim() === String(form.school_id).trim(),
+  );
+
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
     if (!form.full_name.trim()) newErrors.full_name = "Full Name is required";
@@ -110,36 +150,130 @@ export default function StudentsPage() {
     e.preventDefault();
     if (!validateForm()) return;
 
-    setIsSubmitting(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      setIsSubmitting(true);
 
-    const payload = {
-      id: crypto.randomUUID(),
-      ...form,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      is_deleted: false,
-    };
+      const token = localStorage.getItem("token");
 
-    console.log("Registered Student Payload:", payload);
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(form),
+        },
+      );
 
-    setIsSubmitting(false);
-    setIsModalOpen(false);
-    setShowToast(true);
+      const result = await res.json();
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to create student");
+      }
+
+      setStudents((prev) => [...prev, result.data]);
+
+      setShowToast(true);
+      setIsModalOpen(false);
+      resetForm();
+    } catch (error: any) {
+      console.error("Create error:", error.message);
+    } finally {
+      setIsSubmitting(false);
+      setTimeout(() => setShowToast(false), 3000);
+    }
+  };
+
+  const handleEditClick = (student: any) => {
     setForm({
-      school_id: "",
-      class_id: "",
-      full_name: "",
-      email: "",
-      dob: "",
-      phone: "",
-      current_address: "",
-      permanent_address: "",
-      parent_name: "",
-      parent_phone: "",
+      school_id: student.school_id || "",
+      class_id: student.class_id || "",
+      full_name: student.full_name || "",
+      email: student.email || "",
+      dob: student.dob ? student.dob.substring(0, 10) : "",
+      phone: student.phone || "",
+      current_address: student.current_address || "",
+      permanent_address: student.permanent_address || "",
+      parent_name: student.parent_name || "",
+      parent_phone: student.parent_phone || "",
     });
-    setTimeout(() => setShowToast(false), 3000);
+
+    setEditingId(student.id);
+    setIsEditMode(true);
+    setIsModalOpen(true);
+  };
+  const handleUpdateStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    try {
+      setIsSubmitting(true);
+
+      const token = localStorage.getItem("token");
+
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students/${editingId}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(form),
+        },
+      );
+
+      const result = await res.json();
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to update student");
+      }
+
+      setStudents((prev) =>
+        prev.map((s) => (s.id === editingId ? result.data : s)),
+      );
+
+      setShowToast(true);
+      setIsModalOpen(false);
+      resetForm();
+    } catch (error: any) {
+      console.error("Update error:", error.message);
+    } finally {
+      setIsSubmitting(false);
+      setTimeout(() => setShowToast(false), 3000);
+    }
+  };
+  const handleDeleteStudent = async (id: string) => {
+    try {
+      const confirmDelete = confirm("Are you sure you want to delete?");
+      if (!confirmDelete) return;
+
+      const token = localStorage.getItem("token");
+
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const result = await res.json();
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to delete");
+      }
+
+      setStudents((prev) => prev.filter((s) => s.id !== id));
+
+      setShowToast(true);
+    } catch (error: any) {
+      console.error("Delete error:", error.message);
+    }
   };
 
   useEffect(() => {
@@ -200,7 +334,7 @@ export default function StudentsPage() {
             <thead className="bg-slate-50/50 text-slate-500 border-b border-slate-100 font-extrabold uppercase tracking-widest text-[10px]">
               <tr>
                 <th className="px-6 py-4 text-left">ID</th>
-                <th className="px-6 py- text-left">Student Name</th>
+                <th className="px-6 py-4 text-left">Student Name</th>
                 <th className="px-6 py-4 text-left">Email</th>
                 <th className="px-6 py-4 text-left">DOB</th>
                 <th className="px-6 py-4 text-left">Current Address</th>
@@ -265,12 +399,16 @@ export default function StudentsPage() {
                     <td className="px-6 py-4 w-[120px]">
                       <div className="flex items-center justify-end gap-2">
                         <button
+                          type="button"
+                          onClick={() => handleEditClick(student)}
                           className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
                           title="Edit school"
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
+                          type="button"
+                          onClick={() => handleDeleteStudent(student.id)}
                           className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
                           title="Delete school"
                         >
@@ -354,7 +492,7 @@ export default function StudentsPage() {
 
             {/* Modal Form */}
             <form
-              onSubmit={handleCreateStudent}
+              onSubmit={isEditMode ? handleUpdateStudent : handleCreateStudent}
               className="flex-1 overflow-y-auto p-8 custom-scrollbar"
             >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -374,7 +512,11 @@ export default function StudentsPage() {
                           <select
                             value={form.school_id}
                             onChange={(e) =>
-                              setForm({ ...form, school_id: e.target.value })
+                              setForm({
+                                ...form,
+                                school_id: e.target.value,
+                                class_id: "",
+                              })
                             }
                             className="w-full pl-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 appearance-none focus:ring-4 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50] outline-none transition-all"
                           >
@@ -395,13 +537,14 @@ export default function StudentsPage() {
                         <div className="relative">
                           <select
                             value={form.class_id}
+                            disabled={!form.school_id}
                             onChange={(e) =>
                               setForm({ ...form, class_id: e.target.value })
                             }
                             className="w-full pl-4 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 appearance-none focus:ring-4 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50] outline-none transition-all"
                           >
                             <option value="">Select Class</option>
-                            {classes.map((c) => (
+                            {filteredClasses.map((c) => (
                               <option key={c.id} value={c.id}>
                                 {c.class_name}
                               </option>
@@ -580,7 +723,7 @@ export default function StudentsPage() {
                   onClick={() => setIsModalOpen(false)}
                   className="flex-1 px-6 py-4 border border-slate-200 text-slate-500 font-extrabold text-[12px] uppercase tracking-widest rounded-2xl hover:bg-slate-50 transition-all shadow-sm"
                 >
-                  Cancel Operations
+                  Cancel
                 </button>
                 <button
                   disabled={isSubmitting}
@@ -590,8 +733,12 @@ export default function StudentsPage() {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 mr-3 animate-spin" />
-                      Processing enrollment...
+                      {isEditMode
+                        ? "Updating student..."
+                        : "Processing enrollment..."}
                     </>
+                  ) : isEditMode ? (
+                    "Update Student"
                   ) : (
                     "Create Student"
                   )}

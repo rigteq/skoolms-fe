@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import AddStudentModal from "./_components/addStudent";
 
 export default function AdminDashboard() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -18,59 +19,59 @@ export default function AdminDashboard() {
   //This is for loading screen. When page loads → loading is true. After API complete → loading is false Used to show loading UI.
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchDashboard = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) return;
+  const fetchDashboard = async () => {
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) return;
 
-        // Fetch summary stats
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/insights/summary`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
+      // Fetch summary stats
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/insights/summary`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
-        );
+        },
+      );
 
-        if (res.ok) {
-          const result = await res.json();
-          if (result.success) {
-            setDashboardData((prev) => ({ ...prev, ...result.data }));
-          }
+      if (res.ok) {
+        const result = await res.json();
+        if (result.success) {
+          setDashboardData((prev) => ({ ...prev, ...result.data }));
         }
-
-        // Fetch latest students separately if not in summary
-        const studentRes = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/students?limit=5&sort=created_at:desc`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-
-        if (studentRes.ok) {
-          const studentResult = await studentRes.json();
-          if (studentResult.success) {
-            setDashboardData((prev) => ({
-              ...prev,
-              latestStudents: studentResult.data.students || studentResult.data,
-            }));
-          }
-        }
-      } catch (error) {
-        console.error("Error fetching dashboard data:", error);
-      } finally {
-        setLoading(false);
       }
-    };
 
+      // Fetch latest students separately if not in summary
+      const studentRes = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students?limit=5&sort=created_at:desc`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (studentRes.ok) {
+        const studentResult = await studentRes.json();
+        if (studentResult.success) {
+          setDashboardData((prev) => ({
+            ...prev,
+            latestStudents: studentResult.data.students || studentResult.data,
+          }));
+        }
+      }
+    } catch (error) {
+      console.error("Error fetching dashboard data:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchDashboard();
   }, []);
 
@@ -118,7 +119,6 @@ export default function AdminDashboard() {
   ];
 
   //   Loading UI
-
   if (loading) {
     return (
       <div className="flex justify-center items-center h-[60vh]">
@@ -132,17 +132,17 @@ export default function AdminDashboard() {
 
   return (
     <>
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-8">
         <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
           Admin Overview
         </h1>
-        <div className="space-x-4">
-          <button className="px-4 py-2 text-[#3b71ca] bg-blue-50 border border-blue-100 rounded-lg hover:bg-blue-100 font-medium text-sm transition shadow-sm">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full sm:w-auto">
+          <button className=" w-full sm:w-auto px-4 py-2 text-[#3b71ca] bg-blue-50 border border-blue-100 rounded-lg hover:bg-blue-100 font-medium text-sm transition shadow-sm">
             Generate Reports
           </button>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2 bg-[#3b71ca] text-white rounded-lg shadow-md hover:bg-blue-700 transition font-medium text-sm"
+            className="w-full sm:w-auto px-4 py-2 bg-[#3b71ca] text-white rounded-lg shadow-md hover:bg-blue-700 transition font-medium text-sm"
           >
             + Add New Student
           </button>
@@ -150,214 +150,14 @@ export default function AdminDashboard() {
       </div>
 
       {/* Add Student Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity"
-            onClick={() => setIsModalOpen(false)}
-          ></div>
 
-          <div className="relative bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh] border border-slate-100">
-            <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
-              <div>
-                <h2 className="text-xl font-bold text-slate-800 tracking-tight">
-                  Add New Student
-                </h2>
-                <p className="text-slate-500 text-xs mt-0.5 font-medium tracking-tight">
-                  Register a new student and parent portal access.
-                </p>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-white rounded-xl transition-all border border-transparent hover:border-slate-200 shadow-sm"
-              >
-                <Plus className="w-5 h-5 rotate-45" />
-              </button>
-            </div>
+      <AddStudentModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={fetchDashboard}
+      />
 
-            <form
-              className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setIsModalOpen(false);
-              }}
-            >
-              {/* Basic Information */}
-              <section>
-                <div className="flex items-center gap-2 mb-6">
-                  <div className="w-1.5 h-6 bg-[#3b71ca] rounded-full shadow-[0_0_8px_rgba(59,113,202,0.4)]"></div>
-                  <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-widest">
-                    Basic Information
-                  </h3>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                      Full Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      placeholder="e.g. Michael Scott"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                      Email (Optional)
-                    </label>
-                    <input
-                      type="email"
-                      placeholder="e.g. michael@student.edu"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                      Phone Number <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      required
-                      type="tel"
-                      placeholder="e.g. +1 234-567-890"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                      Date of Birth
-                    </label>
-                    <input
-                      type="date"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 font-bold cursor-pointer"
-                    />
-                  </div>
-                </div>
-              </section>
-
-              {/* Academic & Parent Details */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-                <section>
-                  <div className="flex items-center gap-2 mb-6">
-                    <div className="w-1.5 h-6 bg-[#3b71ca] rounded-full shadow-[0_0_8px_rgba(59,113,202,0.4)]"></div>
-                    <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-widest">
-                      Academic
-                    </h3>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                      Assigned Class <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      required
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 cursor-pointer"
-                    >
-                      <option value="">Select Class</option>
-                      <option value="10">Class 10</option>
-                      <option value="11">Class 11</option>
-                      <option value="12">Class 12</option>
-                    </select>
-                  </div>
-                </section>
-                <section>
-                  <div className="flex items-center gap-2 mb-6">
-                    <div className="w-1.5 h-6 bg-[#3b71ca] rounded-full shadow-[0_0_8px_rgba(59,113,202,0.4)]"></div>
-                    <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-widest">
-                      Parent Info
-                    </h3>
-                  </div>
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                        Parent Name <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        required
-                        type="text"
-                        placeholder="e.g. Robert Scott"
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                        Parent Phone <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        required
-                        type="tel"
-                        placeholder="e.g. +1 987-654-321"
-                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
-                      />
-                    </div>
-                  </div>
-                </section>
-              </div>
-
-              {/* Address Details */}
-              <section>
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-2">
-                    <div className="w-1.5 h-6 bg-[#3b71ca] rounded-full shadow-[0_0_8px_rgba(59,113,202,0.4)]"></div>
-                    <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-widest">
-                      Address Details
-                    </h3>
-                  </div>
-                  <label className="flex items-center gap-2 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 rounded border-slate-300 text-[#3b71ca] focus:ring-[#3b71ca]/20 cursor-pointer"
-                    />
-                    <span className="text-[10px] font-extrabold text-slate-500 group-hover:text-slate-700 transition-colors uppercase tracking-tight">
-                      Same as Current
-                    </span>
-                  </label>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                      Current Address <span className="text-red-500">*</span>
-                    </label>
-                    <textarea
-                      required
-                      rows={3}
-                      placeholder="Full street address..."
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400"
-                    ></textarea>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
-                      Permanent Address
-                    </label>
-                    <textarea
-                      rows={3}
-                      placeholder="Full street address..."
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400"
-                    ></textarea>
-                  </div>
-                </div>
-              </section>
-
-              <div className="pt-8 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0 mt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-6 py-3 text-slate-500 font-bold text-sm hover:bg-slate-50 rounded-xl transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-10 py-3 bg-[#3b71ca] text-white font-bold text-sm rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50"
-                >
-                  Add Student
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6 mb-8">
         {[
           {
             label: "Total Students",
@@ -419,8 +219,8 @@ export default function AdminDashboard() {
             </Link>
           </div>
 
-          <div className="overflow-x-auto -mx-6">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto -mx-6 sm:mx-0">
+            <table className="min-w-[600px] w-full text-left border-collapse">
               <thead>
                 <tr className="text-[11px] text-slate-400 font-bold uppercase tracking-widest bg-slate-50/50 border-y border-slate-100">
                   <th className="px-6 py-3">Student Name</th>
@@ -470,7 +270,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-8 flex flex-col">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 sm:p-8 flex flex-col">
           <h2 className="text-lg font-bold text-slate-800 mb-6 flex-none">
             Quick Actions
           </h2>
@@ -494,7 +294,7 @@ export default function AdminDashboard() {
             ].map((action, i) => (
               <button
                 key={i}
-                className="w-full text-left px-6 py-5 rounded-2xl border border-slate-100 bg-slate-50/30 hover:border-blue-300 hover:bg-blue-50/50 transition-all group flex gap-4 items-center"
+                className="w-full text-left px-4 sm:px-6 py-4 sm:py-5 rounded-2xl border border-slate-100 bg-slate-50/30 hover:border-blue-300 hover:bg-blue-50/50 transition-all group flex gap-4 items-center"
               >
                 <span className="text-3xl opacity-90 group-hover:scale-110 transition-transform shrink-0">
                   {action.icon}

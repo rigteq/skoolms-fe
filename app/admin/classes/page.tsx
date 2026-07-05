@@ -274,9 +274,6 @@ export default function ClassesPage() {
               <p className="font-bold text-sm tracking-tight">
                 {successMessage || "Operation Successful"}
               </p>
-              <p className="text-xs opacity-90 font-medium font-sans">
-                Action completed successfully.
-              </p>
             </div>
             <button
               onClick={() => setShowSuccess(false)}

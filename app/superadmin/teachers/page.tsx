@@ -153,11 +153,14 @@ export default function TeachersPage() {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch("http://localhost:5000/api/classes", {
-        headers: {
-          Authorization: `Bearer ${token}`,
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/classes`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         },
-      });
+      );
 
       const json = await res.json();
 
@@ -178,11 +181,14 @@ export default function TeachersPage() {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch("http://localhost:5000/api/schools", {
-        headers: {
-          Authorization: `Bearer ${token}`,
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/schools`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         },
-      });
+      );
 
       const json = await res.json();
 
@@ -286,8 +292,8 @@ export default function TeachersPage() {
       };
 
       const url = isEditMode
-        ? `http://localhost:5000/api/teachers/${editingId}`
-        : "http://localhost:5000/api/teachers";
+        ? `${process.env.NEXT_PUBLIC_API_URL}/api/teachers/${editingId}`
+        : `${process.env.NEXT_PUBLIC_API_URL}/api/teachers`;
 
       const method = isEditMode ? "PATCH" : "POST";
 
@@ -380,12 +386,15 @@ export default function TeachersPage() {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch(`http://localhost:5000/api/teachers/${id}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         },
-      });
+      );
 
       const data = await res.json();
 
@@ -811,7 +820,7 @@ export default function TeachersPage() {
                   }}
                   className="flex-1 px-6 py-4 border border-slate-200 text-slate-500 font-extrabold text-[12px] uppercase tracking-widest rounded-2xl hover:bg-slate-50"
                 >
-                  Cancel Teacher
+                  Cancel
                 </button>
 
                 <button

@@ -43,7 +43,8 @@ export default function StudentsPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
-
+  const [showError, setShowError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   // Edit/Delete States
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -51,13 +52,40 @@ export default function StudentsPage() {
     null,
   );
 
-  const [editFormData, setEditFormData] = useState({
+  const [addFormData, setAddFormData] = useState({
     full_name: "",
     email: "",
+    phone: "",
+    dob: "",
     parent_name: "",
     parent_phone: "",
-    class_name: "",
+    current_address: "",
+    permanent_address: "",
+    class_id: "",
   });
+
+  const [editFormData, setEditFormData] = useState({
+    full_name: "",
+    phone: "",
+    email: "",
+    current_address: "",
+    permanent_address: "",
+    parent_name: "",
+    parent_phone: "",
+    class_id: "",
+  });
+
+  const showSuccessToast = (message: string) => {
+    setSuccessMessage(message);
+    setShowSuccess(true);
+    setTimeout(() => setShowSuccess(false), 3000);
+  };
+
+  const showErrorToast = (message: string) => {
+    setErrorMessage(message);
+    setShowError(true);
+    setTimeout(() => setShowError(false), 3000);
+  };
 
   const fetchClasses = async () => {
     try {
@@ -70,11 +98,18 @@ export default function StudentsPage() {
         },
       );
 
+      if (!res.ok) {
+        throw new Error("Failed to fetch classes");
+      }
+
       const data = await res.json();
       setClasses(data?.data || []);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching classes:", error);
       setClasses([]);
+      showErrorToast(
+        error?.message || "Failed to load classes. Please try again.",
+      );
     }
   };
   const fetchStudents = async () => {
@@ -87,13 +122,17 @@ export default function StudentsPage() {
           headers: { Authorization: `Bearer ${token}` },
         },
       );
+      if (!res.ok) {
+        throw new Error("Failed to fetch students");
+      }
       const data = await res.json();
       setStudents(data?.data || []);
       setFilteredStudents(data?.data || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
       setStudents([]);
       setFilteredStudents([]);
+      showErrorToast("Failed to fetch students");
     } finally {
       setLoading(false);
     }
@@ -104,11 +143,76 @@ export default function StudentsPage() {
     fetchClasses();
   }, []);
 
+  const handleAddChange = (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >,
+  ) => {
+    const { name, value } = e.target;
+    setAddFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
   const handleEditChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
     setEditFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleAddStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      showErrorToast("Authentication failed. Please login again.");
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/students`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(addFormData),
+        },
+      );
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.message || "Failed to create student");
+      }
+
+      showSuccessToast("Student created successfully");
+
+      await fetchStudents();
+      setIsModalOpen(false);
+
+      // Reset form
+      setAddFormData({
+        full_name: "",
+        email: "",
+        phone: "",
+        dob: "",
+        parent_name: "",
+        parent_phone: "",
+        current_address: "",
+        permanent_address: "",
+        class_id: "",
+      });
+    } catch (error: any) {
+      console.error("Create error:", error);
+      showErrorToast(error.message || "Network error occurred");
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleEditClick = async (id: string) => {
@@ -122,30 +226,52 @@ export default function StudentsPage() {
       );
       const data = await res.json();
 
-      if (data.success || data.data) {
-        const student = data.data || data;
-        setSelectedStudent(student);
-        setEditFormData({
-          full_name: student.full_name || "",
-          email: student.email || "",
-          parent_name: student.parent_name || "",
-          parent_phone: student.parent_phone || "",
-          class_name: student.class_name || "",
-        });
-        setIsEditModalOpen(true);
+      if (!res.ok) {
+        throw new Error("Failed to fetch student details");
       }
-    } catch (error) {
+
+      const student = data.data || data;
+
+      if (!student) {
+        throw new Error("Student not found");
+      }
+
+      setSelectedStudent(student);
+      setEditFormData({
+        full_name: student.full_name || "",
+        phone: student.phone || "",
+        email: student.email || "",
+        current_address: student.current_address || "",
+        permanent_address: student.permanent_address || "",
+        parent_name: student.parent_name || "",
+        parent_phone: student.parent_phone || "",
+        class_id: student.class_id || "",
+      });
+
+      setIsEditModalOpen(true);
+    } catch (error: any) {
       console.error("Error fetching student:", error);
+      showErrorToast(error.message || "Failed to load student details");
     }
   };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedStudent) return;
+
+    if (!selectedStudent) {
+      showErrorToast("No student selected");
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      showErrorToast("Authentication failed. Please login again.");
+      return;
+    }
 
     setIsProcessing(true);
+
     try {
-      const token = localStorage.getItem("token");
       const res = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/students/${selectedStudent.id}`,
         {
@@ -159,31 +285,41 @@ export default function StudentsPage() {
       );
 
       const data = await res.json();
-      if (data.success) {
-        setSuccessMessage("Student Updated Successfully  ");
-        setShowSuccess(true);
-        setTimeout(() => setShowSuccess(false), 3000);
-        setIsEditModalOpen(false);
-        fetchStudents();
+
+      if (!res.ok) {
+        throw new Error(data?.message || "Update failed");
       }
-    } catch (error) {
+
+      showSuccessToast("Student updated successfully");
+      setIsEditModalOpen(false);
+      await fetchStudents();
+    } catch (error: any) {
       console.error("Update error:", error);
+      showErrorToast(error.message || "Network error occurred");
     } finally {
       setIsProcessing(false);
     }
   };
-
   const handleDeleteClick = (student: StudentType) => {
     setSelectedStudent(student);
     setIsDeleteModalOpen(true);
   };
 
   const handleDeleteConfirm = async () => {
-    if (!selectedStudent) return;
+    if (!selectedStudent) {
+      showErrorToast("No student selected");
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      showErrorToast("Authentication failed. Please login again.");
+      return;
+    }
 
     setIsProcessing(true);
+
     try {
-      const token = localStorage.getItem("token");
       const res = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/students/${selectedStudent.id}`,
         {
@@ -193,20 +329,23 @@ export default function StudentsPage() {
       );
 
       const data = await res.json();
-      if (data.success) {
-        setSuccessMessage("Student Deleted Successfully  ");
-        setShowSuccess(true);
-        setTimeout(() => setShowSuccess(false), 3000);
-        setIsDeleteModalOpen(false);
-        setStudents((prev) => prev.filter((s) => s.id !== selectedStudent.id));
+
+      if (!res.ok) {
+        throw new Error(data?.message || "Delete failed");
       }
-    } catch (error) {
+
+      showSuccessToast("Student deleted successfully");
+
+      setStudents((prev) => prev.filter((s) => s.id !== selectedStudent.id));
+
+      setIsDeleteModalOpen(false);
+    } catch (error: any) {
       console.error("Delete error:", error);
+      showErrorToast(error.message || "Network error occurred");
     } finally {
       setIsProcessing(false);
     }
   };
-
   //   Filtering Logic
   useEffect(() => {
     const filtered = students.filter((student) => {
@@ -216,7 +355,7 @@ export default function StudentsPage() {
         (student.parent_phone || "").includes(searchTerm);
 
       const matchesClass =
-        selectedClass === "" || student.class_name.includes(selectedClass);
+        selectedClass === "" || student.class_id === selectedClass;
 
       return matchesSearch && matchesClass;
     });
@@ -258,9 +397,6 @@ export default function StudentsPage() {
               <p className="font-bold text-sm tracking-tight">
                 {successMessage || "Operation Successful"}
               </p>
-              <p className="text-xs opacity-90 font-medium font-sans">
-                Action completed successfully.
-              </p>
             </div>
             <button
               onClick={() => setShowSuccess(false)}
@@ -271,8 +407,28 @@ export default function StudentsPage() {
           </div>
         </div>
       )}
+      {showError && (
+        <div className="fixed top-6 right-6 z-[100] animate-in slide-in-from-right-full duration-500">
+          <div className="bg-red-500 text-white px-6 py-4 rounded-2xl shadow-xl shadow-red-200 flex items-center gap-4 border border-white/20">
+            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+              <X className="w-6 h-6 stroke-[3]" />
+            </div>
+            <div>
+              <p className="font-bold text-sm tracking-tight">
+                {errorMessage || "Operation Failed"}
+              </p>
+            </div>
+            <button
+              onClick={() => setShowError(false)}
+              className="ml-2 hover:bg-white/10 p-1 rounded-lg transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
             Students Management
@@ -283,7 +439,7 @@ export default function StudentsPage() {
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center justify-center px-4 py-2.5 bg-[#3b71ca] text-white rounded-xl hover:bg-blue-700 transition-all shadow-md shadow-blue-200/50 font-bold text-sm group"
+          className="w-full sm:w-auto flex items-center justify-center px-4 py-2.5 bg-[#3b71ca] text-white rounded-xl hover:bg-blue-700 transition-all shadow-md shadow-blue-200/50 font-bold text-sm group"
         >
           <Plus className="w-4.5 h-4.5 mr-2 group-hover:rotate-90 transition-transform" />
           Add New Student
@@ -292,7 +448,7 @@ export default function StudentsPage() {
 
       {/* Filters & Search */}
       <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-6 transition-all hover:shadow-md">
-        <div className="flex flex-col md:flex-row gap-4">
+        <div className="flex flex-col lg:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -303,11 +459,11 @@ export default function StudentsPage() {
               className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
             />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
             <select
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
-              className="px-4 py-2.5 border border-slate-200 text-slate-600 rounded-xl bg-white text-sm font-bold outline-none focus:border-[#3b71ca] cursor-pointer"
+              className="w-full sm:w-auto px-4 py-2.5 border border-slate-200 text-slate-600 rounded-xl bg-white text-sm font-bold outline-none focus:border-[#3b71ca] cursor-pointer"
             >
               <option value="">All Classes</option>
 
@@ -317,7 +473,7 @@ export default function StudentsPage() {
                 </option>
               ))}
             </select>
-            <button className="flex items-center px-4 py-2.5 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition-colors text-sm font-bold">
+            <button className="w-full sm:w-auto flex items-center px-4 py-2.5 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition-colors text-sm font-bold">
               <Filter className="w-4 h-4 mr-2" />
               More Filters
             </button>
@@ -328,7 +484,7 @@ export default function StudentsPage() {
       {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden transition-all hover:shadow-md">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-600 border-collapse">
+          <table className="min-w-[700px] w-full text-left text-sm text-slate-600 border-collapse">
             <thead className="bg-slate-50/50 text-slate-400 border-b border-slate-100">
               <tr>
                 <th className="px-6 py-4 font-bold text-[10px] uppercase tracking-widest leading-none">
@@ -415,13 +571,13 @@ export default function StudentsPage() {
             </tbody>
           </table>
         </div>
-        <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/20 flex items-center justify-between text-[11px] text-slate-500 font-bold uppercase tracking-tighter">
+        <div className="px-4 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[11px] text-slate-500 font-bold uppercase tracking-tighter">
           <span>
             Showing {paginatedStudents.length > 0 ? startIndex + 1 : 0} to{" "}
             {Math.min(startIndex + itemsPerPage, filteredStudents.length)} of{" "}
             {filteredStudents.length} students
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
               disabled={currentPage === 1}
@@ -463,14 +619,14 @@ export default function StudentsPage() {
             onClick={() => setIsModalOpen(false)}
           ></div>
 
-          <div className="relative bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh] border border-slate-100">
+          <div className="relative bg-white w-full sm:max-w-3xl rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200 flex flex-col max-h-[90vh] border border-slate-100">
             <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
               <div>
                 <h2 className="text-xl font-bold text-slate-800 tracking-tight">
                   Add New Student
                 </h2>
                 <p className="text-slate-500 text-xs mt-0.5 font-medium tracking-tight">
-                  Register a new student and parent portal access.
+                  Register a new student
                 </p>
               </div>
               <button
@@ -482,11 +638,8 @@ export default function StudentsPage() {
             </div>
 
             <form
-              className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setIsModalOpen(false);
-              }}
+              className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-8 custom-scrollbar"
+              onSubmit={handleAddStudent}
             >
               {/* Basic Information */}
               <section>
@@ -504,6 +657,9 @@ export default function StudentsPage() {
                     <input
                       required
                       type="text"
+                      name="full_name"
+                      value={addFormData.full_name}
+                      onChange={handleAddChange}
                       placeholder="e.g. Michael Scott"
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                     />
@@ -514,6 +670,9 @@ export default function StudentsPage() {
                     </label>
                     <input
                       type="email"
+                      name="email"
+                      value={addFormData.email}
+                      onChange={handleAddChange}
                       placeholder="e.g. michael@student.edu"
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                     />
@@ -524,6 +683,9 @@ export default function StudentsPage() {
                     </label>
                     <input
                       required
+                      name="phone"
+                      value={addFormData.phone}
+                      onChange={handleAddChange}
                       type="tel"
                       placeholder="e.g. +1 234-567-890"
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
@@ -535,6 +697,9 @@ export default function StudentsPage() {
                     </label>
                     <input
                       type="date"
+                      name="dob"
+                      value={addFormData.dob}
+                      onChange={handleAddChange}
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 font-bold cursor-pointer"
                     />
                   </div>
@@ -555,13 +720,18 @@ export default function StudentsPage() {
                       Assigned Class <span className="text-red-500">*</span>
                     </label>
                     <select
-                      required
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 cursor-pointer"
+                      name="class_id"
+                      value={addFormData.class_id}
+                      onChange={handleAddChange}
+                      className="w-full sm:w-auto px-4 py-2.5 border border-slate-200 text-slate-600 rounded-xl bg-white text-sm font-bold outline-none focus:border-[#3b71ca] cursor-pointer"
                     >
                       <option value="">Select Class</option>
-                      <option value="10">Class 10</option>
-                      <option value="11">Class 11</option>
-                      <option value="12">Class 12</option>
+
+                      {classes.map((cls) => (
+                        <option key={cls.id} value={cls.id}>
+                          {cls.class_name}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </section>
@@ -580,6 +750,9 @@ export default function StudentsPage() {
                       <input
                         required
                         type="text"
+                        name="parent_name"
+                        value={addFormData.parent_name}
+                        onChange={handleAddChange}
                         placeholder="e.g. Robert Scott"
                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                       />
@@ -591,6 +764,9 @@ export default function StudentsPage() {
                       <input
                         required
                         type="tel"
+                        name="parent_phone"
+                        value={addFormData.parent_phone}
+                        onChange={handleAddChange}
                         placeholder="e.g. +1 987-654-321"
                         className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all placeholder:text-slate-400 font-medium"
                       />
@@ -626,6 +802,9 @@ export default function StudentsPage() {
                     <textarea
                       required
                       rows={3}
+                      name="current_address"
+                      value={addFormData.current_address}
+                      onChange={handleAddChange}
                       placeholder="Full street address..."
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400"
                     ></textarea>
@@ -636,6 +815,9 @@ export default function StudentsPage() {
                     </label>
                     <textarea
                       rows={3}
+                      name="permanent_address"
+                      value={addFormData.permanent_address}
+                      onChange={handleAddChange}
                       placeholder="Full street address..."
                       className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all resize-none font-medium placeholder:text-slate-400"
                     ></textarea>
@@ -643,7 +825,7 @@ export default function StudentsPage() {
                 </div>
               </section>
 
-              <div className="pt-8 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0 mt-4">
+              <div className="pt-8 border-t border-slate-100 flex flex-col sm:flex-row sm:justify-end gap-3 shrink-0 mt-4">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
@@ -653,9 +835,13 @@ export default function StudentsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-10 py-3 bg-[#3b71ca] text-white font-bold text-sm rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50"
+                  disabled={isProcessing}
+                  className="px-10 py-3 bg-[#3b71ca] text-white font-bold text-sm rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
-                  Add Student
+                  {isProcessing && (
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white animate-spin rounded-full"></div>
+                  )}
+                  {isProcessing ? "Creating" : "Add Student"}
                 </button>
               </div>
             </form>
@@ -671,7 +857,7 @@ export default function StudentsPage() {
             onClick={() => setIsEditModalOpen(false)}
           ></div>
 
-          <div className="relative bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200 border border-slate-100 font-sans">
+          <div className="relative bg-white w-full sm:max-w-2xl rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200 border border-slate-100 font-sans">
             <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 text-slate-800">
               <div>
                 <h2 className="text-xl font-bold tracking-tight">
@@ -689,7 +875,7 @@ export default function StudentsPage() {
               </button>
             </div>
 
-            <form className="p-8 space-y-6" onSubmit={handleUpdate}>
+            <form className="p-8 sm:p-8 space-y-6" onSubmit={handleUpdate}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-slate-700 ml-1 uppercase tracking-tight">
@@ -752,21 +938,23 @@ export default function StudentsPage() {
                     Assigned Class <span className="text-red-500">*</span>
                   </label>
                   <select
-                    name="class_name"
-                    value={editFormData.class_name}
+                    name="class_id"
+                    value={editFormData.class_id}
                     onChange={handleEditChange}
                     required
                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold focus:bg-white focus:ring-4 focus:ring-[#3b71ca]/10 focus:border-[#3b71ca] outline-none transition-all text-slate-700 cursor-pointer"
                   >
                     <option value="">Select Class</option>
-                    <option value="10">Class 10</option>
-                    <option value="11">Class 11</option>
-                    <option value="12">Class 12</option>
+                    {classes.map((cls) => (
+                      <option key={cls.id} value={cls.id}>
+                        {cls.class_name}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
 
-              <div className="pt-6 border-t border-slate-100 flex items-center justify-end gap-3 mt-6">
+              <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row sm:justify-end gap-3 mt-6">
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
@@ -813,7 +1001,7 @@ export default function StudentsPage() {
               ? This action cannot be undone.
             </p>
 
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-3">
               <button
                 onClick={() => setIsDeleteModalOpen(false)}
                 className="flex-1 px-6 py-3 text-slate-500 font-bold text-sm hover:bg-slate-50 rounded-xl transition-colors border border-slate-100"

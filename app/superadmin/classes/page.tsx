@@ -27,7 +27,20 @@ export default function ClassesPage() {
   const [schools, setSchools] = useState<any[]>([]);
   const [teachers, setTeachers] = useState<any[]>([]);
   const [isEditMode, setIsEditMode] = useState(false);
+
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const showToastMessage = (type: "success" | "error", message: string) => {
+    setToast({ type, message });
+
+    setTimeout(() => {
+      setToast(null);
+    }, 3000);
+  };
 
   useEffect(() => {
     const fetchClasses = async () => {
@@ -79,6 +92,10 @@ export default function ClassesPage() {
     });
   };
 
+  const filteredTeachers = teachers.filter(
+    (t) => t.school_id === form.school_id,
+  );
+
   const filteredClasses = Array.isArray(classes)
     ? classes.filter(
         (cls) =>
@@ -108,6 +125,19 @@ export default function ClassesPage() {
     return isValid;
   };
 
+  const handleEdit = (cls: any) => {
+    setIsEditMode(true);
+    setEditingId(cls.id);
+
+    setForm({
+      school_id: cls.school_id || "",
+      class_name: cls.class_name || "",
+      academic_year: cls.academic_year || "",
+      class_teacher_id: cls.class_teacher_id || "",
+    });
+
+    setIsModalOpen(true);
+  };
   const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -125,39 +155,46 @@ export default function ClassesPage() {
         class_teacher_id: form.class_teacher_id || null,
       };
 
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/classes`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
+      const url = isEditMode
+        ? `${process.env.NEXT_PUBLIC_API_URL}/api/classes/${editingId}`
+        : `${process.env.NEXT_PUBLIC_API_URL}/api/classes`;
+
+      const method = isEditMode ? "PATCH" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
-      );
+        body: JSON.stringify(payload),
+      });
 
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        alert(data.message || "Failed to create class");
+        showToastMessage("error", data.message || "Operation failed");
         setIsSubmitting(false);
         return;
       }
 
-      // Refresh Class List
-      const classRes = await fetch("http://localhost:5000/api/classes", {
-        headers: {
-          Authorization: `Bearer ${token}`,
+      // Refresh classes
+      const classRes = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/classes`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
         },
-      });
+      );
 
       const classData = await classRes.json();
-
-      if (classData.success) {
-        setClasses(classData.data);
-      }
-
+      if (classData.success) setClasses(classData.data);
+      showToastMessage(
+        "success",
+        isEditMode
+          ? "Class updated successfully."
+          : "Class created successfully.",
+      );
+      // Reset everything
       setForm({
         school_id: "",
         class_name: "",
@@ -166,27 +203,56 @@ export default function ClassesPage() {
       });
 
       setIsModalOpen(false);
-      setShowToast(true);
-
-      setTimeout(() => setShowToast(false), 3000);
+      setIsEditMode(false);
+      setEditingId(null);
     } catch (err) {
-      console.error(err);
-      alert("Something went wrong while creating class");
+      showToastMessage("error", "Something went wrong");
     } finally {
       setIsSubmitting(false);
     }
   };
+  const handleDeleteClass = async (id: string) => {
+    const confirmDelete = confirm(
+      "Are you sure you want to delete this class?",
+    );
+    if (!confirmDelete) return;
 
+    try {
+      const token = localStorage.getItem("token");
+
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/classes/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        showToastMessage("error", data.message || "Failed to delete class");
+        return;
+      }
+      setClasses((prev) => prev.filter((cls) => cls.id !== id));
+
+      showToastMessage("success", "Class deleted successfully.");
+    } catch (error) {
+      showToastMessage("error", "Something went wrong while deleting");
+    }
+  };
   useEffect(() => {
     const fetchDropdowns = async () => {
       try {
         const token = localStorage.getItem("token");
 
         const [schoolRes, teacherRes] = await Promise.all([
-          fetch("http://localhost:5000/api/schools", {
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/schools`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          fetch("http://localhost:5000/api/teachers", {
+          fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/teachers`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -226,7 +292,17 @@ export default function ClassesPage() {
           </p>
         </div>
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => {
+            setIsEditMode(false);
+            setEditingId(null);
+            setForm({
+              school_id: "",
+              class_name: "",
+              academic_year: "",
+              class_teacher_id: "",
+            });
+            setIsModalOpen(true);
+          }}
           className="flex items-center justify-center px-5 py-2.5 bg-gradient-to-r from-[#4CAF50] to-[#2E7D32] text-white rounded-xl hover:shadow-lg transition-all shadow-md font-bold text-sm group"
         >
           <Plus className="w-5 h-5 mr-2 group-hover:rotate-90 transition-transform" />
@@ -315,10 +391,16 @@ export default function ClassesPage() {
                     {/* Actions */}
                     <td className="px-6 py-4 w-[120px]">
                       <div className="flex items-center justify-end gap-2">
-                        <button className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg">
+                        <button
+                          onClick={() => handleEdit(cls)}
+                          className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg"
+                        >
                           <Edit className="w-4 h-4" />
                         </button>
-                        <button className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg">
+                        <button
+                          onClick={() => handleDeleteClass(cls.id)}
+                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                        >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -381,7 +463,7 @@ export default function ClassesPage() {
                   <Plus className="w-5 h-5" />
                 </div>
                 <h3 className="font-extrabold text-slate-800 text-xl uppercase tracking-widest">
-                  New Class
+                  {isEditMode ? "Edit Class" : "New Class"}
                 </h3>
               </div>
 
@@ -409,7 +491,11 @@ export default function ClassesPage() {
                     <select
                       value={form.school_id}
                       onChange={(e) =>
-                        setForm({ ...form, school_id: e.target.value })
+                        setForm({
+                          ...form,
+                          school_id: e.target.value,
+                          class_teacher_id: "", // reset teacher when school changes
+                        })
                       }
                       className={`w-full px-5 py-3.5 bg-slate-50 border rounded-2xl text-xs font-bold text-slate-700 appearance-none focus:ring-4 outline-none transition-all ${
                         errors.school_id
@@ -506,8 +592,8 @@ export default function ClassesPage() {
                       }
                       className="w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 appearance-none focus:ring-4 focus:ring-[#4CAF50]/10 focus:border-[#4CAF50] outline-none transition-all"
                     >
-                      <option value="">Select Teacher (Optional)</option>
-                      {teachers.map((t) => (
+                      <option value="">Select Teacher</option>
+                      {filteredTeachers.map((t) => (
                         <option key={t.id} value={t.id}>
                           {t.full_name}
                         </option>
@@ -526,7 +612,7 @@ export default function ClassesPage() {
                   onClick={() => setIsModalOpen(false)}
                   className="flex-1 px-6 py-4 border border-slate-200 text-slate-500 font-extrabold text-[12px] uppercase tracking-widest rounded-2xl hover:bg-slate-50 transition-all"
                 >
-                  Cancel Class
+                  Cancel
                 </button>
 
                 <button
@@ -537,8 +623,10 @@ export default function ClassesPage() {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 mr-3 animate-spin" />
-                      Creating...
+                      {isEditMode ? "Updating..." : "Creating..."}
                     </>
+                  ) : isEditMode ? (
+                    "Update Class"
                   ) : (
                     "Create Class"
                   )}
@@ -560,7 +648,9 @@ export default function ClassesPage() {
               Success!
             </p>
             <p className="text-slate-400 text-xs">
-              New class has been organized.
+              {isEditMode
+                ? "Class updated successfully."
+                : "New class has been organized."}
             </p>
           </div>
           <button

@@ -4,7 +4,6 @@ import { Search, Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function Header() {
-
   const [searchQuery, setSearchQuery] = useState("");
   const [allData, setAllData] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -13,6 +12,7 @@ export default function Header() {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [showProfile, setShowProfile] = useState(false);
+  const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
   const handleSearch = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;
@@ -31,10 +31,10 @@ export default function Header() {
         const token = localStorage.getItem("token");
 
         const [studentsRes, teachersRes] = await Promise.all([
-          fetch("http://localhost:5000/api/students", {
+          fetch(`${BASE_URL}/api/students`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          fetch("http://localhost:5000/api/teachers", {
+          fetch(`${BASE_URL}/api/teachers`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -67,9 +67,8 @@ export default function Header() {
   };
 
   const filteredResults = allData.filter((item) =>
-    item.full_name?.toLowerCase().includes(searchQuery.toLowerCase())
+    item.full_name?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
-
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -126,7 +125,7 @@ export default function Header() {
                 onClick={handleLogout}
                 className="block w-full text-left px-5 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors font-semibold"
               >
-                Sign Logout
+                Logout
               </button>
             </div>
           )}
